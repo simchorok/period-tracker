@@ -215,6 +215,9 @@ async function updateStatus() {
 
   if (typeof checkReportBanner === 'function') await checkReportBanner();
   if (typeof checkQuestionBanner === 'function') await checkQuestionBanner();
+
+  // 첫 화면: 인사이트 카드까지만 채우고 주간 날짜·요약은 탭바 아래(스크롤 영역)로 내린다
+  if (typeof fitHomeFold === 'function') fitHomeFold();
 }
 
 /* ── 홈 부채꼴 카드 3장 ── */
