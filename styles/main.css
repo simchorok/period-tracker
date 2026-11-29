@@ -910,6 +910,13 @@ html[data-mode="dark"] .app{
     radial-gradient(70% 40% at 100% 100%, color-mix(in srgb, var(--b2) 18%, transparent), rgba(0,0,0,0) 70%),
     var(--bg);
 }
+/* 화면 맨 아래: 앱 배경이 페이지 끝까지 (그리고 그 아래 iOS 하단 영역까지) 끊기지 않고 이어지도록
+   마지막 구간을 배경색으로 수렴시킨다. 페이지 아래 남는 영역은 html 배경(#F6F3FA)이 칠해지므로,
+   그 색과 정확히 같은 색으로 끝나야 이음새(옅은 회색 띠)가 생기지 않는다. */
+.app::before{content:''; position:absolute; left:0; right:0; bottom:0; height:220px; pointer-events:none; z-index:0;
+  background:linear-gradient(180deg, rgba(246,243,250,0) 0%, rgba(246,243,250,.28) 38%, rgba(246,243,250,.74) 76%, #F6F3FA 100%)}
+html[data-mode="dark"] .app::before{
+  background:linear-gradient(180deg, rgba(11,7,22,0) 0%, rgba(11,7,22,.28) 38%, rgba(11,7,22,.74) 76%, #0B0716 100%)}
 .screens{padding-bottom:0}
 .screen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 #tab-home.active{display:block; height:auto; min-height:100%; padding:0 0 calc(120px + env(safe-area-inset-bottom))}
@@ -1007,7 +1014,7 @@ html:not([data-season="winter"]):not([data-season="spring"]):not([data-season="s
 .h-q-row .q-hint-dot{width:7px; height:7px; background:var(--qdot)}
 
 /* ── 하단 탭바 ── */
-.tabbar{position:absolute; left:16px; right:16px; bottom:max(10px, calc(env(safe-area-inset-bottom) * 0.45)); z-index:20; display:flex; gap:4px; padding:6px; border-radius:999px;
+.tabbar{position:absolute; left:16px; right:16px; bottom:clamp(8px, calc(env(safe-area-inset-bottom) * 0.42), 16px); z-index:20; display:flex; gap:4px; padding:6px; border-radius:999px;
   background:color-mix(in srgb, var(--bg) 82%, transparent); border:1px solid var(--surf-line); box-shadow:0 12px 36px rgba(60,40,110,.22)}
 html[data-mode="light"] .tabbar{background:rgba(255,255,255,.9)}
 .tab-btn{flex:1; height:52px; border:0; border-radius:999px; background:none; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; color:var(--t3)}
