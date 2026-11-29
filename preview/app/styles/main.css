@@ -1062,6 +1062,18 @@ html[data-mode="dark"]{--surf-solid:#1A1622}
 .h-share[hidden]{display:none}
 .h-share svg{width:16px; height:16px}
 
+/* ── 첫 화면 리듬 (아이폰 13 · 390×844) ──
+   리포트 띠가 없을 때도 '오늘의 인사이트' 카드가 화면 아래 끝까지 단정하게 차도록
+   히어로·진행 라인·기록 버튼·인사이트 사이 숨을 조금씩 넓힌다.
+   주간 날짜·요약은 fitHomeFold()가 첫 화면 아래로 내린다(탭바에 반쯤 걸리지 않게). */
+@media (min-width:380px) and (max-width:460px){
+  #tab-home{--fold:1}
+  #tab-home .h-report[hidden] ~ .h-hero{height:calc(170px + 20px * var(--fold,1))}
+  #tab-home .h-report[hidden] ~ .h-prog{margin-top:calc(20px + 8px * var(--fold,1))}
+  #tab-home .h-report[hidden] ~ .h-cta{margin-top:calc(16px + 10px * var(--fold,1))}
+  #tab-home .h-report[hidden] ~ .h-insight{margin-top:calc(10px + 30px * var(--fold,1))}
+}
+
 /* ═══════════════ 스플래시 · 로그인 (계절 테마) ═══════════════ */
 .splash{padding:0; justify-content:center; background:radial-gradient(70% 45% at 10% 8%, #E3D9FA, rgba(0,0,0,0) 70%), radial-gradient(70% 45% at 100% 90%, #F9DDEA, rgba(0,0,0,0) 70%), #F6F3FA}
 html[data-mode="dark"] .splash{background:radial-gradient(80% 45% at 0% 90%, rgba(74,43,176,.45), rgba(0,0,0,0) 70%), #0B0716}
