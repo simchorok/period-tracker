@@ -286,34 +286,6 @@ function syncHomeReport() {
     const el = document.getElementById('home-report-title');
     if (el) el.textContent = t;
   }
-  if (typeof fitHomeFold === 'function') fitHomeFold();
-}
-
-// 첫 화면 접힘선: 인사이트 카드까지만 보이고, 주간 날짜·평균 주기는 스크롤을 내려야 나오게 한다
-// (탭바 위/아래로 반쯤 잘려 걸리는 상태를 막는다 — 내용 높이가 바뀌어도 매번 다시 맞춘다)
-function fitHomeFold() {
-  const week = document.getElementById('week-strip');
-  const home = document.getElementById('tab-home');
-  if (!week || !home) return;
-  const box = week.closest('.screens');
-  if (!box) return;
-  week.style.marginTop = '';
-  home.style.removeProperty('--fold');
-  if (!home.getClientRects().length) return;   // 홈이 화면에 없으면(다른 탭) 건드리지 않는다
-  const homeTop = home.getBoundingClientRect().top;
-  // 인사이트 내용이 길어 카드가 탭바에 닿을 정도면 위쪽 숨(–fold)을 먼저 빼서 카드를 지킨다
-  const card = document.getElementById('insight-card');
-  const tabbar = document.querySelector('.tabbar');
-  if (card && !card.hidden && tabbar) {
-    const cardBottom = card.getBoundingClientRect().bottom - homeTop;
-    const keep = Math.min(tabbar.getBoundingClientRect().top - homeTop, box.clientHeight) - 16;
-    if (cardBottom > keep) home.style.setProperty('--fold', 0);
-  }
-  const base = parseFloat(getComputedStyle(week).marginTop) || 0;
-  const weekTop = week.getBoundingClientRect().top - homeTop;
-  const limit = box.clientHeight + 8;          // 첫 화면 높이 + 여유 8px
-  if (weekTop >= limit) return;                // 이미 접힘선 아래면 그대로
-  week.style.marginTop = `${Math.round(base + (limit - weekTop))}px`;
 }
 document.addEventListener('DOMContentLoaded', () => {
   const src = document.getElementById('report-banner');
@@ -323,10 +295,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (t) new MutationObserver(syncHomeReport).observe(t, { childList: true, characterData: true, subtree: true });
   }
   syncHomeReport();
-  fitHomeFold();
-  window.addEventListener('resize', fitHomeFold);
-  window.addEventListener('orientationchange', fitHomeFold);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHomeFold);
 });
 
 /* ── 온보딩: 첫 로그인 후 한 번 (기기에 onboarding_done 저장) ── */
