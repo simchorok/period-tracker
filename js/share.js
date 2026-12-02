@@ -236,7 +236,17 @@ function shareB64UrlEncode(text) {
 }
 
 function buildShareUrl(snapshot) {
-  return `${SHARE_BASE_PATH}?share=${shareB64UrlEncode(JSON.stringify(snapshot))}`;
+  // 카카오 모바일 공유 패킷(10K) 제한 대응: 중복 텍스트를 빼고 핵심만 압축해 ?s= 로 전달한다.
+  const compact = [
+    3,
+    snapshot.nickname || '사용자',
+    Number(snapshot.cycleDay) || 1,
+    Number(snapshot.cycleLength) || SHARE_DEFAULT_CYCLE,
+    snapshot.seasonKey || 'summer',
+    Array.isArray(snapshot.tags) ? snapshot.tags.slice(0, 5) : [],
+    snapshot.tagSource || 'today',
+  ];
+  return `${SHARE_BASE_PATH}?s=${shareB64UrlEncode(JSON.stringify(compact))}`;
 }
 
 // ── 공유 문구 ──
@@ -373,10 +383,33 @@ function shareCycleBounds(cycleLength) {
 }
 
 function parseShareParam() {
-  const raw = new URLSearchParams(location.search).get('share');
+  const sp = new URLSearchParams(location.search);
+  const raw = sp.get('s') || sp.get('share');
   if (!raw) return null;
   try {
-    const data = JSON.parse(shareB64UrlDecode(raw));
+    let data = JSON.parse(shareB64UrlDecode(raw));
+    if (Array.isArray(data) && data.length >= 5 && data[0] === 3) {
+      const seasonKey = SHARE_PHASES[data[4]] ? data[4] : 'summer';
+      const meta = SHARE_PHASES[seasonKey];
+      const tags = Array.isArray(data[5]) ? data[5] : [];
+      data = {
+        v: 3,
+        nickname: String(data[1] || '사용자'),
+        cycleDay: Number(data[2]) || 1,
+        cycleLength: Number(data[3]) || SHARE_DEFAULT_CYCLE,
+        phaseKey: meta.key,
+        seasonKey,
+        phaseName: meta.name,
+        seasonName: `${meta.season} · ${meta.name}`,
+        seasonEmoji: meta.emoji,
+        insightTitle: meta.insightTitle,
+        insight: meta.insight,
+        insightShort: meta.insightShort,
+        tags,
+        tagSource: typeof data[6] === 'string' ? data[6] : (tags.length ? 'today' : 'none'),
+        care: [],
+      };
+    }
     if (!data || typeof data !== 'object' || !data.seasonName) return null;
     data.nickname = String(data.nickname || '사용자');
     data.seasonName = String(data.seasonName);
@@ -456,4 +489,5 @@ function leaveShareView() {
   location.replace(SHARE_BASE_PATH);
 }
 
-if (new URLSearchParams(location.search).has('share')) renderShareView();
+const shareSearch = new URLSearchParams(location.search);
+if (shareSearch.has('s') || shareSearch.has('share')) renderShareView();
