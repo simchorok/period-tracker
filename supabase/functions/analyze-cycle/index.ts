@@ -71,6 +71,13 @@ Deno.serve(async (req) => {
 
     const db = createClient(supabaseUrl, supabaseServiceKey);
 
+    // ── 본인 확인: 로그인 토큰의 사용자와 요청한 user_id가 같을 때만 처리 ──
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (!token) return errorRes("로그인이 필요해요.", 401);
+    const { data: authData, error: authError } = await db.auth.getUser(token);
+    if (authError || !authData?.user) return errorRes("로그인이 필요해요.", 401);
+    if (authData.user.id !== user_id) return errorRes("본인 기록만 이용할 수 있어요.", 403);
+
     if (case_type === "CASE1" && period_start_date) {
       const startDate = new Date(period_start_date);
       const endDate   = new Date(period_end_date);

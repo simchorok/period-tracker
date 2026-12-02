@@ -46,6 +46,15 @@ Deno.serve(async (req) => {
     if (!user_id || !uuidRegex.test(user_id)) return errorRes("유효하지 않은 사용자예요.", 400);
     if (!top_tag) return errorRes("태그 정보가 없어요.", 400);
 
+    const db = createClient(supabaseUrl, supabaseServiceKey);
+
+    // ── 본인 확인: 로그인 토큰의 사용자와 요청한 user_id가 같을 때만 처리 ──
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (!token) return errorRes("로그인이 필요해요.", 401);
+    const { data: authData, error: authError } = await db.auth.getUser(token);
+    if (authError || !authData?.user) return errorRes("로그인이 필요해요.", 401);
+    if (authData.user.id !== user_id) return errorRes("본인 기록만 이용할 수 있어요.", 403);
+
     // ── 3. 최근 3일 반복 패턴 파악 ───────────────────
     const recentTagFlat = recent_tags.flatMap(r => r.tags);
     const repeatCount = recentTagFlat.filter(t => t === top_tag).length;
@@ -117,7 +126,6 @@ ${hasRepeat ? `최근 ${repeatCount}일 연속으로 '${top_tag}'이 나타나�
     if (!question) return errorRes("질문 생성에 실패했어요.", 500);
 
     // ── 6. DB에 질문 저장 (답변은 나중에 저장) ────────
-    const db = createClient(supabaseUrl, supabaseServiceKey);
     await db.from("daily_logs").upsert({
       user_id,
       log_date,
