@@ -308,13 +308,13 @@ function renderCalendarMonth(year, month, periodSet, pred, past, todayFull) {
   const block = document.createElement('div');
   block.className = 'calendar-month-block';
 
-  const title = document.createElement('div');
-  title.className = 'cal-month-title';
-  title.textContent = `${year}. ${String(month + 1).padStart(2, '0')}`;
-  block.appendChild(title);
-
   const grid = document.createElement('div');
   grid.className = 'calendar-grid';
+
+  const title = document.createElement('div');
+  title.className = 'cal-month-title';
+  title.textContent = `${year}년 ${month + 1}월`;
+  grid.appendChild(title);
 
   const labels = document.createElement('div');
   labels.className = 'day-labels';
@@ -333,20 +333,38 @@ function renderCalendarMonth(year, month, periodSet, pred, past, todayFull) {
     const e = document.createElement('div'); e.className = 'day-cell empty'; daysGrid.appendChild(e);
   }
 
+  const dsOf = (d) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const kindOf = (ds) => {
+    if (periodSet.has(ds)) return 'period';
+    if (past.ovulation.has(ds)) return 'ovulation';
+    if (past.fertile.has(ds)) return 'fertile';
+    if (pred.period.has(ds)) return 'predicted';
+    if (pred.ovulation.has(ds)) return 'ovulation-predicted';
+    if (pred.fertile.has(ds)) return 'fertile-predicted';
+    return '';
+  };
+  const isBand = (k) => k === 'period' || k === 'predicted';
+
   for (let d = 1; d <= daysInMonth; d++) {
     const cell = document.createElement('div');
-    const ds = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const ds = dsOf(d);
+    const kind = kindOf(ds);
     let cls = 'day-cell';
-    if (periodSet.has(ds)) cls += ' period';
-    else if (past.ovulation.has(ds)) cls += ' ovulation';
-    else if (past.fertile.has(ds)) cls += ' fertile';
-    else if (pred.period.has(ds)) cls += ' predicted';
-    else if (pred.ovulation.has(ds)) cls += ' ovulation-predicted';
-    else if (pred.fertile.has(ds)) cls += ' fertile-predicted';
+    if (kind) cls += ' ' + kind;
+
+    // 생리·예상 생리는 띠로 잇고, 띠가 시작/끝나는 칸(주의 첫·끝 칸 포함)만 둥글게 마감
+    if (isBand(kind)) {
+      const dow = (firstDay + d - 1) % 7;
+      if (dow === 0 || d === 1 || kindOf(dsOf(d - 1)) !== kind) cls += ' band-s';
+      if (dow === 6 || d === daysInMonth || kindOf(dsOf(d + 1)) !== kind) cls += ' band-e';
+    }
 
     if (ds === todayFull) cls += ' today';
 
-    cell.className = cls; cell.textContent = d;
+    cell.className = cls;
+    const num = document.createElement('span');
+    num.className = 'day-num'; num.textContent = d;
+    cell.appendChild(num);
     cell.onclick = () => { openLogModal(ds); };
     daysGrid.appendChild(cell);
   }

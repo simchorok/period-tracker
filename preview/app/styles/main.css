@@ -322,46 +322,54 @@ textarea{resize:none}
 .legend{display:flex; flex-wrap:wrap; gap:13px; padding:14px 22px 0; justify-content:center}
 .legend-item{display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:400; color:var(--ink-66); letter-spacing:.02em}
 .lg-dot{width:6px; height:6px; border-radius:50%; display:block}
-.lg-dot.period{background:#E4796C}
-.lg-dot.predicted{background:#EFB0B6}
-.lg-dot.ovulation{background:#EFB183}
-.lg-dot.fertile{background:#B9A8EA; opacity:.9; width:4px; height:4px}
+.lg-dot.period{width:14px; height:8px; border-radius:4px; background:var(--cal-period)}
+.lg-dot.predicted{width:14px; height:8px; border-radius:4px; border:1.2px dashed var(--cal-pred); box-sizing:border-box}
+.lg-dot.ovulation{width:8px; height:8px; box-shadow:inset 0 0 0 1.5px var(--cal-ov)}
+.lg-dot.fertile{background:var(--lav); width:4px; height:4px}
 
+/* 달력 탭 (v2 · 뮤트 로즈): 생리는 띠로 잇고, 그림자·그라데이션 없음 */
+:root{--cal-period:#F2DEE3; --cal-pred:#D6A3B0; --cal-ov:#DDB496; --cal-today:#E4DEF5}
+html[data-mode="dark"]{--cal-period:rgba(214,163,176,.26); --cal-pred:rgba(226,176,189,.75); --cal-ov:rgba(221,180,150,.85); --cal-today:rgba(162,148,216,.36)}
 .calendar-scroll-wrap{padding:14px 18px 0}
-.calendar-month-block{margin-bottom:24px}
-.cal-month-title{
-  font-size:12.5px; font-weight:300; letter-spacing:.14em; color:var(--ink-66);
-  padding:0 6px 10px;
-}
+.calendar-month-block{margin-bottom:18px}
 .calendar-grid{
   background:var(--glass);
   border:var(--glass-line);
-  border-radius:24px; padding:16px 10px 18px;
-  box-shadow:0 20px 40px -32px rgba(58,50,92,.5), inset 0 1px 0 rgba(255,255,255,.36);
+  border-radius:24px; padding:18px 10px 16px;
+}
+.cal-month-title{
+  font-family:var(--serif); font-size:17px; font-weight:400; color:var(--ink);
+  padding:0 8px 14px;
 }
 .day-labels{display:grid; grid-template-columns:repeat(7,1fr); margin-bottom:6px}
 .day-label{text-align:center; font-size:11.5px; font-weight:400; letter-spacing:.06em; color:var(--ink-52)}
 .day-label:first-child{color:var(--coral)}
-.days-grid{display:grid; grid-template-columns:repeat(7,1fr); row-gap:2px}
+.days-grid{display:grid; grid-template-columns:repeat(7,1fr); row-gap:6px}
 .day-cell{
-  position:relative; aspect-ratio:1/1; display:flex; align-items:center; justify-content:center;
+  position:relative; height:40px; display:flex; align-items:center; justify-content:center;
   font-size:14.5px; font-weight:400; color:var(--ink-80);
-  border-radius:50%; cursor:pointer; transition:background .18s ease, color .18s ease;
-  font-variant-numeric:tabular-nums;
+  cursor:pointer; font-variant-numeric:tabular-nums; -webkit-tap-highlight-color:transparent;
 }
+.day-num{position:relative; z-index:1; width:40px; height:40px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; transition:background .18s ease}
 .day-cell.empty{cursor:default}
-.day-cell:active{background:rgba(255,255,255,.42)}
-.day-cell.period{background:linear-gradient(150deg,#EE9C8E,#E07C72); color:#FFF; font-weight:500;
-  box-shadow:0 8px 16px -12px rgba(200,110,100,.9)}
-.day-cell.predicted{background:rgba(238,158,168,.42); color:var(--ink); font-weight:400}
-.day-cell.ovulation{background:rgba(239,177,131,.62); color:var(--ink); font-weight:500}
-.day-cell.fertile{background:none; color:var(--ink-80)}
-.day-cell.fertile::after{content:''; position:absolute; bottom:5px; width:3.5px; height:3.5px; border-radius:50%; background:var(--lav)}
-.day-cell.ovulation-predicted{background:rgba(239,177,131,.34); color:var(--ink)}
-.day-cell.fertile-predicted{background:none; color:var(--ink-52)}
-.day-cell.fertile-predicted::after{content:''; position:absolute; bottom:5px; width:3.5px; height:3.5px; border-radius:50%; background:rgba(162,148,216,.45)}
-.day-cell.today{background:#FFFFFF; color:var(--ink); font-weight:500;
-  box-shadow:0 8px 18px -12px rgba(58,50,92,.7)}
+.day-cell:not(.empty):active .day-num{background:rgba(255,255,255,.42)}
+/* 띠: 생리=채움, 예상 생리=점선. 시작·끝 칸만 원 크기에 맞춰 둥글게 */
+.day-cell.period::before, .day-cell.predicted::before{content:''; position:absolute; top:0; bottom:0; left:0; right:0; box-sizing:border-box}
+.day-cell.period::before{background:var(--cal-period)}
+.day-cell.predicted::before{border-top:1.2px dashed var(--cal-pred); border-bottom:1.2px dashed var(--cal-pred)}
+.day-cell.band-s::before{left:calc(50% - 20px); border-top-left-radius:20px; border-bottom-left-radius:20px}
+.day-cell.band-e::before{right:calc(50% - 20px); border-top-right-radius:20px; border-bottom-right-radius:20px}
+.day-cell.predicted.band-s::before{border-left:1.2px dashed var(--cal-pred)}
+.day-cell.predicted.band-e::before{border-right:1.2px dashed var(--cal-pred)}
+.day-cell.period, .day-cell.predicted{color:var(--ink)}
+.day-cell.ovulation .day-num{box-shadow:inset 0 0 0 1.5px var(--cal-ov); color:var(--ink); font-weight:500}
+.day-cell.ovulation-predicted .day-num{box-shadow:inset 0 0 0 1.5px var(--cal-ov); opacity:.6}
+.day-cell.fertile{color:var(--ink-80)}
+.day-cell.fertile::after{content:''; position:absolute; bottom:3px; left:50%; margin-left:-2px; width:4px; height:4px; border-radius:50%; background:var(--lav); z-index:2}
+.day-cell.fertile-predicted{color:var(--ink-52)}
+.day-cell.fertile-predicted::after{content:''; position:absolute; bottom:3px; left:50%; margin-left:-2px; width:4px; height:4px; border-radius:50%; background:rgba(162,148,216,.45); z-index:2}
+.day-cell.today .day-num{background:var(--cal-today); color:var(--ink); font-weight:500}
 .day-cell.today::after{background:transparent}
 
 /* 리포트 칩 줄(주기 탭 헤더 아래) */
@@ -888,7 +896,6 @@ html[data-mode="dark"] .screens{
   --ink-52:rgba(242,238,246,.52); --ink-40:rgba(242,238,246,.40); --ink-30:rgba(242,238,246,.30);
   --glass:rgba(255,255,255,.07); --glass-hi:rgba(255,255,255,.12); --glass-line:1px solid rgba(255,255,255,.13);
 }
-html[data-mode="dark"] .screens .day-cell.today,
 html[data-mode="dark"] .screens .btn.solid,
 html[data-mode="dark"] .screens .btn-save-nickname{color:#16121F}
 html[data-mode="dark"] .screens .btn-line{background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.16)}
@@ -1173,7 +1180,7 @@ html[data-mode="dark"] :is(.sheet,.modal,.log-modal,.question-modal,.report-shee
 html[data-mode="dark"] :is(.sheet-row,.sheet-cancel,.field input[type="date"],.btn-cancel,.icon-close,.log-tag,.mood-arc .log-tag,.star-btn,.star-btn.active,.sleep-hours-input,.log-memo-input,.question-answer-input,.report-ai-retry,.rs-card,.rs-card.c2,.report-card,.report-phase-tag,.report-forecast-badge,.report-feedback-section,.report-feedback-textarea,.record-edit,.record-delete,.log-tag-chip,.pill-chip,.profile-avatar-lg,.btn-edit-nickname,.nickname-input,.stat-link){
   background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.12); color:var(--ink)}
 html[data-mode="dark"] .report-ai-section{background:linear-gradient(#1F1A2B,#1F1A2B) padding-box, linear-gradient(120deg,#8B6BE0,#E07AA8 50%,#F0A070) border-box; border:1.5px solid transparent}
-html[data-mode="dark"] :is(.btn-save,.log-tag.selected,.mood-arc .log-tag.selected,.report-save-btn.active,.btn.solid,.btn-save-nickname,.day-cell.today){color:#16121F}
+html[data-mode="dark"] :is(.btn-save,.log-tag.selected,.mood-arc .log-tag.selected,.report-save-btn.active,.btn.solid,.btn-save-nickname){color:#16121F}
 html[data-mode="dark"] :is(input,textarea)::placeholder{color:rgba(242,238,246,.38)}
 
 /* 리포트 시트(라이트) — AI 분석 카드에 계절 그라데이션 테두리 */
