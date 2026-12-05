@@ -52,7 +52,7 @@ if (!sb) sb = makeOfflineClient();
 const APP_BASE_PATH = location.origin + location.pathname.replace(/index\.html$/, '');
 // 공유 링크는 기존 라이브 공유 뷰(?share=)를 그대로 사용한다.
 const SHARE_BASE_PATH = 'https://simchorok.github.io/period-tracker/';
-const SHARE_IMAGE_URL = 'https://simchorok.github.io/period-tracker/og-image.png?v=20261121';
+const SHARE_IMAGE_URL = 'https://simchorok.github.io/period-tracker/og-image.png?v=20261205';
 
 // ── 카카오 공유 설정 ──
 // 카카오 JavaScript 키를 넣으면 카카오톡 피드 카드로 공유하고,
