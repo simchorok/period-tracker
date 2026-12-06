@@ -28,7 +28,7 @@ const okRes = (body: unknown) =>
 
 // ── 오늘의 질문 v2: 코드가 기억에서 질문 고리 하나를 고르고, AI는 말로 풀기만 ──
 const QMODEL = "claude-haiku-5-5";
-const QENGINE = "2026-12-06.q2";
+const QENGINE = "2026-12-06.q3";
 
 const qDay = (s: string) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 const qStr = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10);
@@ -46,15 +46,34 @@ const Q_PRIORITY = [
   "행복해요", "자신감 넘쳐요", "활력 넘쳐요", "집중이 잘 돼요", "평온해요", "보통이에요",
 ];
 const Q_GOOD = new Set(["행복해요", "자신감 넘쳐요", "활력 넘쳐요", "집중이 잘 돼요", "평온해요"]);
-// 증상 묶음: 태그 이름이 바뀌어도(예: 복부팽만/소화불량 → 소화가 안돼요) 같은 증상으로 보고, 원인 보기를 종류에 맞게
-const Q_FAMILY: { re: RegExp; keys: string[]; name: string; hint: string }[] = [
-  { re: /소화|복부팽만|메스꺼|입맛|식욕/, keys: ["소화", "복부팽만", "더부룩"], name: "속", hint: "먹은 것·식사 시간·술" },
-  { re: /두드러기|여드름/, keys: ["두드러기", "여드름", "피부"], name: "피부", hint: "잠·먹은 것·피부에 닿은 것" },
-  { re: /두통/, keys: ["두통"], name: "머리", hint: "잠·화면 본 시간·끼니" },
-  { re: /생리통|복통|허리|쑤셔|유방통/, keys: ["생리통", "복통", "허리", "쑤시", "유방"], name: "몸", hint: "잠·자세·오래 앉아 있었는지" },
-  { re: /기력|방전|처져|무기력/, keys: ["기력", "방전", "피곤"], name: "기운", hint: "잠·일·운동" },
+// 태그별 표: 한 태그(옛 이름 포함) = 한 줄. keys는 본인 글에서 이 증상을 알아볼 단어(띄어쓰기 없이 비교), hint는 원인 보기
+// 표에 없는 태그는 태그 이름으로만 알아보고, 보기는 기본값
+const Q_TAGS: { tags: string[]; keys: string[]; hint: string }[] = [
+  { tags: ["소화가 안돼요", "복부팽만/소화불량"], keys: ["소화", "복부팽만", "더부룩", "체했"], hint: "먹은 것·식사 시간·술" },
+  { tags: ["메스꺼움"], keys: ["메스꺼", "울렁"], hint: "먹은 것·식사 시간·잠" },
+  { tags: ["식욕이 늘었어요"], keys: ["식욕이늘", "식욕터", "식욕폭발", "폭식"], hint: "끼니 시간·잠·스트레스" },
+  { tags: ["입맛이 없어요", "식욕이 줄었어요"], keys: ["입맛이없", "입맛없", "식욕이없", "식욕없", "식욕이줄"], hint: "끼니 시간·잠·스트레스" },
+  { tags: ["단 게 당겨요"], keys: ["단게당", "단거당", "단것이당", "단게땡", "단거땡"], hint: "끼니 시간·잠·스트레스" },
+  { tags: ["두드러기/여드름"], keys: ["두드러기", "여드름", "뾰루지", "피부트러블"], hint: "잠·먹은 것·피부에 닿은 것" },
+  { tags: ["두통"], keys: ["두통", "머리아", "머리가아"], hint: "잠·화면 본 시간·끼니" },
+  { tags: ["생리통", "생리통(복통)"], keys: ["생리통"], hint: "잠·몸을 따뜻하게 했는지·움직임" },
+  { tags: ["복통"], keys: ["복통", "배아프", "배가아"], hint: "먹은 것·잠·몸을 따뜻하게 했는지" },
+  { tags: ["허리통증"], keys: ["허리"], hint: "잠·자세·오래 앉아 있었는지" },
+  { tags: ["유방통"], keys: ["유방", "가슴통", "가슴이아"], hint: "잠·카페인·옷" },
+  { tags: ["온 몸이 쑤셔요"], keys: ["쑤시", "쑤셔", "몸살", "근육통"], hint: "잠·자세·운동" },
+  { tags: ["어지러워요"], keys: ["어지러", "어지럽"], hint: "끼니·잠·물 마신 양" },
+  { tags: ["냉이 많아요"], keys: ["냉이", "분비물"], hint: "잠·옷·컨디션" },
+  { tags: ["붓기가 있어요"], keys: ["붓기", "부종", "부었", "부어"], hint: "짠 음식·잠·오래 서 있었는지" },
+  { tags: ["기력이 없어요"], keys: ["기력"], hint: "잠·일·끼니" },
+  { tags: ["좀 처져요"], keys: ["처져", "처지"], hint: "잠·일·사람" },
+  { tags: ["완전 방전"], keys: ["방전"], hint: "잠·일·운동" },
+  { tags: ["피곤해요"], keys: ["피곤", "피로"], hint: "잠·일·운동" },
 ];
-const qFamily = (tg: string) => Q_FAMILY.find((f) => f.re.test(tg)) ?? null;
+const nsp = (t: string) => t.replace(/\s/g, "");
+const qTagRow = (tg: string) => Q_TAGS.find((r) => r.tags.some((t) => nsp(t) === nsp(tg))) ?? null;
+// 이 태그를 본인 글에서 알아볼 단어: 표의 keys + 태그 이름 줄기(예: 두드러기/여드름 → 두드러기, 여드름)
+const qTagKeys = (tg: string) => [...(qTagRow(tg)?.keys ?? []),
+  ...tg.split("/").map((p) => nsp(p.replace(/\(.*\)/, "")).replace(/(해요|어요|아요|예요|이에요)$/, "")).filter((s) => s.length >= 2)];
 // 받침에 따라 은/는, 이/가
 const eunneun = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? `${w}은` : `${w}는`; };
 const iga = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? `${w}이` : `${w}가`; };
@@ -117,9 +136,8 @@ async function buildQuestion(db: any, user_id: string, log_date: string, topTagI
 
   // ── 본인이 "원래·평소에도·만성"이라고 한 증상 ──
   const chronicTxt = logs.flatMap((l) => qWords(l).split(/[.!?\n]/)).filter((x) => /(만성|원래|평소에도)/.test(x)).map((x) => x.replace(/\s/g, ""));
-  const stem = top.split("/")[0].replace(/(해요|어요|아요|예요|이에요)$/, "").replace(/\s/g, "");
-  const fam = qFamily(top);
-  const chronic = (stem.length >= 2 && chronicTxt.some((x) => x.includes(stem))) || (!!fam && fam.keys.some((k) => chronicTxt.some((x) => x.includes(k))));
+  const row = qTagRow(top), tagKeys = qTagKeys(top);
+  const chronic = tagKeys.some((k) => chronicTxt.some((x) => x.includes(k)));
 
   // ── 기억 1: 최근 3일 ──
   const recent: string[] = [];
@@ -170,7 +188,7 @@ async function buildQuestion(db: any, user_id: string, log_date: string, topTagI
 
   // ── 질문 고리 고르기 ──
   let hook = "기본", hookFact = "";
-  const chronicSaid = chronic ? (logs.map((l) => qWords(l)).filter((w) => /(만성|원래|평소에도)/.test(w) && (!fam || fam.keys.some((k) => w.includes(k)))).pop() ?? "").slice(0, 60) : "";
+  const chronicSaid = chronic ? (logs.map((l) => qWords(l)).filter((w) => /(만성|원래|평소에도)/.test(w) && tagKeys.some((k) => nsp(w).includes(k))).pop() ?? "").slice(0, 60) : "";
   if (yesterdayAnswer) { hook = "어제 이어가기"; hookFact = `어제 질문에 이렇게 답했어요: "${yesterdayAnswer.slice(0, 60)}"`; }
   else if (chronic) { hook = "원래 있는 증상"; hookFact = `'${top}'는 이 사람이 원래(평소에도) 있다고 말한 증상이에요. 그때 이렇게 적었어요: "${chronicSaid}"`; }
   else if (seasonFact) { hook = "지난 같은 계절"; hookFact = `${seasonFact}${pastAnswer ? ` 그때 이유를 묻자 이렇게 답했어요: "${pastAnswer}"` : ""}`; }
@@ -194,12 +212,12 @@ async function buildQuestion(db: any, user_id: string, log_date: string, topTagI
   const goal: Record<string, string> = {
     "어제 이어가기": "어제 답한 내용을 짧게 풀어 짚고, 오늘 고른 태그와 이어서 오늘은 어떤지 물어요. 오늘 태그가 어제도 있었다고 가정하지 마세요.",
     "지난 같은 계절": `지난 같은 계절에도 그랬다는 걸 짚고${pastAnswer ? ", 그때 적은 이유를 짧게 풀어 언급한 뒤 이번에도 비슷한지" : ", 이번엔 무슨 일이 있었는지"} 물어요.`,
-    "원래 있는 증상": "평소에도 있다고 말한 증상이라는 걸 짧게 알아주고, 오늘은 평소보다 더 불편했는지 물어요. 원인을 캐묻거나 보기를 나열하지 마세요.",
+    "원래 있는 증상": "평소에도 있다고 말한 증상이라는 걸 짧게 알아주고, 오늘은 평소보다 더했는지 물어요. 원인을 캐묻거나 보기를 나열하지 마세요. 그때 말한 증상과 오늘 태그가 다른 증상이면 섞지 마세요.",
     "생리 중 비교": "생리 중이라 원인은 묻지 말고, 오늘 통증이 지난 생리 때와 비교해 더한지·비슷한지·덜한지 짧게 물어요.",
     "돌봄 확인": "먼저 오늘 고른 태그를 짧게 알아주고, 지난번 제안한 돌봄의 핵심 한 가지만 짧게(20자 안팎) 꺼내 해 볼 수 있었는지 가볍게 물어요. 했다고 가정하지 마세요.",
     "기본": good
       ? "오늘 좋았던 이유를 물어요. 잠·사람·일·운동 같은 보기를 두세 개 넣어 쉽게 답하게."
-      : `오늘 그렇게 된 데 무슨 일이 있었는지 물어요. 보기는 이 증상에 맞는 것만 두세 개(${fam?.hint ?? "잠·일·사람"}) 넣어 쉽게 답하게. 증상과 상관없는 보기는 넣지 마세요.`,
+      : `오늘 그렇게 된 데 무슨 일이 있었는지 물어요. 보기는 이 증상에 맞는 것만 두세 개(${row?.hint ?? "잠·일·사람"}) 넣어 쉽게 답하게. 증상과 상관없는 보기는 넣지 마세요.`,
   };
 
   const prompt = `당신은 '달의 기록' 앱에서 오늘 기록을 남긴 사람에게 질문 하나를 건네요. 이 사람을 오래 지켜본 다정한 친구처럼.
@@ -226,10 +244,10 @@ ${hookFact || "기억할 만한 지난 대화 없음"}
   const fallback: Record<string, string> = {
     "어제 이어가기": `어제 남겨 주신 이야기, 오늘은 좀 어때요?`,
     "지난 같은 계절": `지난 ${now?.season ?? ""}에도 '${top}'가 있었는데, 이번엔 무슨 일이 있었나요?`,
-    "원래 있는 증상": `평소에도 ${iga(fam?.name ?? "몸")} 불편하다고 하셨는데, 오늘은 평소보다 더 불편했나요?`,
+    "원래 있는 증상": `평소에도 있다고 하신 '${top}', 오늘은 평소보다 더했나요?`,
     "생리 중 비교": `오늘 ${eunneun(top)} 지난 생리 때와 비교하면 어떤가요?`,
     "돌봄 확인": `지난번에 제안드린 돌봄, 이번 ${now?.season ?? ""}에 해 볼 수 있었나요?`,
-    "기본": good ? `오늘 '${top}'였던 데엔 어떤 게 도움이 됐나요?` : `오늘 '${top}'였던 날, ${fam?.hint ?? "잠·일·사람"} 중에 떠오르는 게 있었나요?`,
+    "기본": good ? `오늘 '${top}'였던 데엔 어떤 게 도움이 됐나요?` : `오늘 '${top}'였던 날, ${row?.hint ?? "잠·일·사람"} 중에 떠오르는 게 있었나요?`,
   };
 
   const msgs = [{ role: "user", content: prompt }];
@@ -245,7 +263,7 @@ ${hookFact || "기억할 만한 지난 대화 없음"}
 }
 
 const selfCheck = async () => {
-  const dump = JSON.stringify({ f: [qCheck.toString(), buildQuestion.toString(), iga.toString(), eunneun.toString(), qFamily.toString()], c: { QMODEL, QENGINE, Q_PRIORITY, Q_GOOD: [...Q_GOOD], Q_FAMILY: Q_FAMILY.map((x) => ({ ...x, re: x.re.source })) } });
+  const dump = JSON.stringify({ f: [qCheck.toString(), buildQuestion.toString(), iga.toString(), eunneun.toString(), nsp.toString(), qTagRow.toString(), qTagKeys.toString()], c: { QMODEL, QENGINE, Q_PRIORITY, Q_GOOD: [...Q_GOOD], Q_TAGS } });
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(dump)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
 Deno.serve(async (req) => {
