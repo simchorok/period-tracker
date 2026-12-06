@@ -4,8 +4,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const claudeApiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
-const MODEL_V2 = "claude-haiku-5-5";
-const ENGINE = "2026-12-06.v15"; // 리포트에 저장되는 엔진 버전 (기억 비교 시 규칙 차이 판단) // v2 리포트 모델 (응답 앞에 thinking 블록이 올 수 있어 텍스트 블록만 읽음)
+const MODEL_V2 = "claude-haiku-5-5"; // v2 리포트 모델 (응답 앞에 thinking 블록이 올 수 있어 텍스트 블록만 읽음)
+const ENGINE = "2026-12-06.v15"; // 리포트에 저장되는 엔진 버전 (기억 비교 시 규칙 차이 판단)
 
 // ── CORS ─────────────────────────────────────────────
 const corsHeaders = {
