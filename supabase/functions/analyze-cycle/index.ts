@@ -4,7 +4,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const claudeApiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
-const MODEL_V2 = "claude-haiku-5-5"; // v2 리포트 모델 (응답 앞에 thinking 블록이 올 수 있어 텍스트 블록만 읽음)
+const MODEL_V2 = "claude-haiku-5-5";
+const ENGINE = "2026-12-06.v15"; // 리포트에 저장되는 엔진 버전 (기억 비교 시 규칙 차이 판단) // v2 리포트 모델 (응답 앞에 thinking 블록이 올 수 있어 텍스트 블록만 읽음)
 
 // ── CORS ─────────────────────────────────────────────
 const corsHeaders = {
@@ -60,7 +61,8 @@ type Log = {
 };
 type Placed = Log & { day: number; cyc: number; season: Season; sday: number; energyScore: number | null };
 type Cyc = { s: number; e: number; next: number | null; realLen: number | null; len: number; periodDays: number; label: string };
-type Cand = { id: string; kind: string; claim: string; dir: "up" | "down" | "seen" | "unseen" | null };
+type Mem = { key: string; val: number; base?: number; n?: number };
+type Cand = { id: string; kind: string; claim: string; dir: "up" | "down" | "seen" | "unseen" | null; mem?: Mem | null };
 
 const avg = (a: number[]) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const r1 = (n: number | null) => n === null ? null : Math.round(n * 10) / 10;
@@ -257,7 +259,7 @@ async function buildReportV2(db: any, user_id: string, periods: { start_date: st
 
   // ── 발견 후보 (주장은 여기서 완성) ──
   const cands: Cand[] = [];
-  const add = (kind: string, claim: string, dir: Cand["dir"] = null) => cands.push({ id: `C${cands.length + 1}`, kind, claim, dir });
+  const add = (kind: string, claim: string, dir: Cand["dir"] = null, mem: Mem | null = null) => cands.push({ id: `C${cands.length + 1}`, kind, claim, dir, mem });
   const lens = cycles.filter((c) => c.realLen !== null && c.realLen >= 18 && c.realLen <= 45).map((c) => c.realLen!);
   if (curC.realLen !== null && lens.length >= 3) {
     const prevLens = cycles.slice(0, cur).filter((c) => c.realLen !== null && c.realLen >= 18 && c.realLen <= 45).map((c) => c.realLen!);
@@ -265,14 +267,14 @@ async function buildReportV2(db: any, user_id: string, periods: { start_date: st
     const diff = prevAvg !== null ? curC.realLen - prevAvg : null;
     const premonition = placed.filter((p) => p.cyc === cur && /생리/.test(`${p.tag_answer ?? ""} ${p.memo ?? ""}`) && /(일찍|곧|할 거 같|할듯|할 듯)/.test(`${p.tag_answer ?? ""} ${p.memo ?? ""}`));
     const extra = `${diff !== null && Math.abs(diff) >= 3 ? ` 그전 평균(${prevAvg}일)대로라면 ${diff < 0 ? `${-diff}일 일찍` : `${diff}일 늦게`} 시작한 셈이에요.` : ""}${premonition.length ? ` 그 사이클 ${premonition[0].season} ${premonition[0].sday}일차에 생리가 일찍 올 것 같다는 느낌을 직접 적었어요.` : ""} 이번 사이클에 기록한 날은 ${placed.filter((p) => p.cyc === cur).length}일이에요.${prev >= 0 && cycles[prev].realLen ? ` 바로 전 사이클은 ${cycles[prev].realLen}일이었어요.` : ""} 최근 사이클 길이는 ${Math.min(...lens)}~${Math.max(...lens)}일로 ${Math.max(...lens) - Math.min(...lens)}일 차이가 나요.${Math.max(...lens) - Math.min(...lens) >= 8 ? " 주기가 계속 크게 들쭉날쭉하면 진료 상담을 받아볼 만해요." : ""}`;
-    if (curC.realLen <= Math.min(...lens)) add("이번 사이클", `이번 사이클은 ${curC.realLen}일로, 기록된 사이클 중 가장 짧았어요 (평균 ${avgLen}일).${extra}`);
-    else if (curC.realLen >= Math.max(...lens)) add("이번 사이클", `이번 사이클은 ${curC.realLen}일로, 기록된 사이클 중 가장 길었어요 (평균 ${avgLen}일).${extra}`);
+    if (curC.realLen <= Math.min(...lens)) add("이번 사이클", `이번 사이클은 ${curC.realLen}일로, 기록된 사이클 중 가장 짧았어요 (평균 ${avgLen}일).${extra}`, null, { key: "len", val: curC.realLen });
+    else if (curC.realLen >= Math.max(...lens)) add("이번 사이클", `이번 사이클은 ${curC.realLen}일로, 기록된 사이클 중 가장 길었어요 (평균 ${avgLen}일).${extra}`, null, { key: "len", val: curC.realLen });
   }
   for (const s of SEASONS) {
     const ds = inCyc(cur, s), seen = new Set(ds.flatMap(tagsOf));
     for (const r of recur.get(s) ?? []) {
-      if (seen.has(r.tg)) add("반복 확인", `그동안 ${s}에 반복되던 '${r.tg}'(${r.cyc}/${r.nCyc}사이클)가 이번 ${s}에도 나타났어요.`, "seen");
-      else if (ds.length >= 3) add("이번엔 없음", `그동안 ${s}에 반복되던 '${r.tg}'(${r.cyc}/${r.nCyc}사이클)가 이번 ${s}에는 나타나지 않았어요 (이번 ${s} 기록 ${ds.length}일).`, "unseen");
+      if (seen.has(r.tg)) add("반복 확인", `그동안 ${s}에 반복되던 '${r.tg}'(${r.cyc}/${r.nCyc}사이클)가 이번 ${s}에도 나타났어요.`, "seen", { key: `tag|${s}|${r.tg}`, val: 1 });
+      else if (ds.length >= 3) add("이번엔 없음", `그동안 ${s}에 반복되던 '${r.tg}'(${r.cyc}/${r.nCyc}사이클)가 이번 ${s}에는 나타나지 않았어요 (이번 ${s} 기록 ${ds.length}일).`, "unseen", { key: `tag|${s}|${r.tg}`, val: 0 });
       if (r.distinct) add("이 사람의 계절 패턴", `그동안 ${s}에는 '${r.tg}'가 기록한 날 대비 다른 계절보다 뚜렷이 많았어요 (${r.cyc}/${r.nCyc}사이클, 총 ${r.days}일${r.when ? `, ${r.when}` : ""}).`, "up");
     }
     const e = ds.map((p) => p.energyScore).filter((x): x is number => x !== null);
@@ -285,7 +287,7 @@ async function buildReportV2(db: any, user_id: string, periods: { start_date: st
         const memos = ds.map((p) => ({ p, w: `${p.tag_answer ?? ""} ${p.memo ?? ""}`.trim() })).filter((x) => x.w).slice(0, 2)
           .map((x) => `${s} ${x.p.sday}일차 메모: "${x.w.slice(0, 60)}"`);
         const why = ` 그 ${ds.length}일 중 잠을 피곤하게 잔 날 ${tired}일, 전날 술을 마신 날 ${drank}일${sym.length ? `, 함께 기록된 증상: ${sym.join("·")}` : ""}.${memos.length ? ` ${memos.join(" / ")}.` : " 그 무렵 메모는 없음."}`;
-        add("평소와 다름", `이번 ${s} 에너지 평균은 ${r1(a)}로, 다른 사이클 같은 계절(${r1(b)})보다 ${a < b ? "낮았어요" : "높았어요"} (1=완전 방전~4=활력, 이번 ${e.length}일 기록).${why}`, a < b ? "down" : "up");
+        add("평소와 다름", `이번 ${s} 에너지 평균은 ${r1(a)}로, 다른 사이클 같은 계절(${r1(b)})보다 ${a < b ? "낮았어요" : "높았어요"} (1=완전 방전~4=활력, 이번 ${e.length}일 기록).${why}`, a < b ? "down" : "up", { key: `energy|${s}`, val: r1(a)!, base: r1(b)! });
       }
     }
     if (prev >= 0) {
@@ -293,7 +295,7 @@ async function buildReportV2(db: any, user_id: string, periods: { start_date: st
       if (a.length >= 2 && b.length >= 2) {
         const na = a.filter((p) => (p.mood ?? []).some((m) => NEG_MOOD.has(m))).length, nb = b.filter((p) => (p.mood ?? []).some((m) => NEG_MOOD.has(m))).length;
         const ra = na / a.length, rb = nb / b.length;
-        if (Math.abs(ra - rb) >= 0.15) add("직전 사이클과 비교", `이번 ${s}에 부정 감정이 있던 날은 기록한 ${a.length}일 중 ${na}일로, 직전 사이클(${b.length}일 중 ${nb}일)보다 ${ra < rb ? "줄었어요" : "늘었어요"}.`, ra < rb ? "down" : "up");
+        if (Math.abs(ra - rb) >= 0.15) add("직전 사이클과 비교", `이번 ${s}에 부정 감정이 있던 날은 기록한 ${a.length}일 중 ${na}일로, 직전 사이클(${b.length}일 중 ${nb}일)보다 ${ra < rb ? "줄었어요" : "늘었어요"}.`, ra < rb ? "down" : "up", { key: `neg|${s}`, val: na, n: a.length });
       }
     }
   }
@@ -320,6 +322,89 @@ async function buildReportV2(db: any, user_id: string, periods: { start_date: st
       add("직접 쓴 말과 기록", `이번 ${p.season} ${p.sday}일차에 이렇게 적었어요: "${txt.slice(0, 80)}". 같은 날 기록은 ${tags.length ? tags.join(", ") : "태그 없음"}. 맥락 — ${contextOf(p)}.`);
     }
   }
+  // ── 기억 (B 방식: 매번 원본에서 계산. A 방식으로 옮길 때는 이 블록만 테이블 읽기로 교체) ──
+  const memLines: string[] = [], saidLines: string[] = [], missed: string[] = [];
+  // (ai) 지난 리포트: 이번 리포트보다 먼저 끝난 생리 기준 최근 3개
+  const { data: pastRows } = await db.from("cycle_reports").select("ai_analysis").eq("user_id", user_id)
+    .lt("period_end_date", periods[t].end_date).order("period_end_date", { ascending: false }).limit(3);
+  const pastParsed = (pastRows ?? []).map((r: { ai_analysis: any }) => { try { return typeof r.ai_analysis === "string" ? JSON.parse(r.ai_analysis) : r.ai_analysis; } catch { return r.ai_analysis; } });
+  const past = pastParsed.filter((r: any) => r?.v === 2);
+  {
+    // (user) 사람 단위: 최근 24사이클 전체에서 주기 이력·계절 에너지·오래된 패턴
+    const kA = Math.max(0, t - 24);
+    const cyc: { s: number; len: number; pd: number }[] = [];
+    for (let k = kA; k < t; k++) {
+      const s0 = toDay(periods[k].start_date), real = toDay(periods[k + 1].start_date) - s0;
+      cyc.push({ s: s0, len: real >= 18 && real <= 45 ? real : avgLen, pd: toDay(periods[k].end_date) - s0 + 1 });
+    }
+    const { data: logsA } = await db.from("daily_logs").select("log_date, mood, symptom, energy")
+      .eq("user_id", user_id).gte("log_date", periods[kA].start_date).lt("log_date", periods[t].start_date);
+    const by = new Map<string, { days: number; tags: Set<string>; e: number[] }>();
+    for (const l of (logsA ?? []) as Log[]) {
+      const day = toDay(l.log_date);
+      let ci = -1; for (let i = cyc.length - 1; i >= 0; i--) if (day >= cyc[i].s) { ci = i; break; }
+      if (ci < 0 || day - cyc[ci].s + 1 > cyc[ci].len) continue;
+      const n = day - cyc[ci].s + 1, se = seasonSpans(cyc[ci].len, cyc[ci].pd).find(([, a, b]) => n >= a && n <= b)![0];
+      const kk = `${ci}|${se}`; if (!by.has(kk)) by.set(kk, { days: 0, tags: new Set(), e: [] });
+      const g = by.get(kk)!; g.days++;
+      [...(l.mood ?? []), ...(l.symptom ?? [])].forEach((x) => g.tags.add(x));
+      const es = (l.energy ?? []).map((x) => ENERGY[x]).filter((x) => x !== undefined); if (es.length) g.e.push(Math.min(...es));
+    }
+    const lensA = [];
+    for (let k = kA; k < t; k++) lensA.push(toDay(periods[k + 1].start_date) - toDay(periods[k].start_date));
+    memLines.push(`주기 이력(최근 ${lensA.length}개): ${lensA.join("·")}일`);
+    const eS = SEASONS.map((se) => { const v = [...by.entries()].filter(([k]) => k.endsWith(`|${se}`)).flatMap(([, g]) => g.e); return v.length >= 3 ? `${se} ${r1(avg(v))}` : null; }).filter(Boolean);
+    if (eS.length) memLines.push(`계절별 에너지 평균(전체 기록): ${eS.join(" · ")}`);
+    const pats: { se: Season; tg: string; seen: number; total: number }[] = [];
+    for (const se of SEASONS) {
+      const groups = [...by.entries()].filter(([k]) => k.endsWith(`|${se}`)).map(([, g]) => g).filter((g) => g.days > 0);
+      const tags = new Set(groups.flatMap((g) => [...g.tags]));
+      for (const tg of tags) {
+        if (!usable(tg)) continue;
+        const seen = groups.filter((g) => g.tags.has(tg)).length;
+        if (seen >= 3 && seen / groups.length >= 0.6) pats.push({ se, tg, seen, total: groups.length });
+      }
+    }
+    pats.sort((a, b) => b.seen - a.seen || b.seen / b.total - a.seen / a.total);
+    for (const p of pats.slice(0, 5)) memLines.push(`${p.se} '${p.tg}': 그 계절을 기록한 ${p.total}번의 사이클 중 ${p.seen}번`);
+    for (const p of pats.slice(0, 2)) {
+      const thisTime = inCyc(cur, p.se).some((x) => tagsOf(x).includes(p.tg));
+      add("오래된 패턴", `지금까지 ${p.se}을 기록한 ${p.total}번의 사이클 중 ${p.seen}번 '${p.tg}'가 있었어요.${thisTime ? ` 이번 ${p.se}에도 있었어요.` : ""}`, null, { key: `pattern|${p.se}|${p.tg}`, val: p.seen, n: p.total });
+    }
+    // (ai) 지난번에 우리가 한 말: 최근 v2 리포트의 제목·돌봄 제안만
+    for (const r of past) for (const d of r.discoveries ?? [])
+      saidLines.push(`[${r.cycle?.start ?? "?"} 시작 사이클] ${d.title ?? ""}${d.care ? ` — 돌봄 제안: ${String(d.care).slice(0, 60)}` : ""}`);
+    // 후속 확인: 가장 최근 리포트가 직전 사이클일 때만, 지난번 값을 현재 기록으로 다시 계산해 저장값과 맞을 때만
+    const last = past[0], prevStart = t >= 2 ? periods[t - 2].start_date : null;
+    if (last && prevStart && last.cycle?.start === prevStart && prev >= 0) for (const d of last.discoveries ?? []) {
+      const b = d.basis ?? {}, key = String(d.key ?? ""); if (!key) continue;
+      const [k, s0, tg] = key.split("|"); const se = s0 as Season;
+      const said = "지난번 리포트에서";
+      const en = (ci: number) => inCyc(ci, se).map((x) => x.energyScore).filter((x): x is number => x !== null);
+      if (k === "energy" && SEASONS.includes(se)) {
+        const eo = en(prev), ec = en(cur);
+        const okOld = eo.length >= 2 && Math.abs(r1(avg(eo))! - b.val) <= 0.3;
+        if (okOld && ec.length < 2) missed.push(`${se} 에너지`);
+        if (okOld && ec.length >= 2) {
+          const now = r1(avg(ec))!, dd = now - b.val;
+          const word = Math.abs(dd) <= 0.3 ? "지난번과 비슷했어요" : dd > 0 ? "지난번보다 올라갔어요" : "지난번보다 더 내려갔어요";
+          add("지난번과 비교", `${said} ${se} 에너지 평균이 ${b.val}로 다른 사이클(${b.base})보다 ${b.val < b.base ? "낮았다" : "높았다"}고 전했어요. 이번 ${se} 에너지 평균은 ${now}로 ${word} (1=완전 방전~4=활력, 이번 ${ec.length}일 기록).`, null, { key, val: now, base: b.base, n: ec.length });
+        }
+      } else if (k === "neg" && SEASONS.includes(se)) {
+        const neg = (ci: number) => inCyc(ci, se).filter((x) => (x.mood ?? []).some((m) => NEG_MOOD.has(m))).length;
+        const ao = inCyc(prev, se).length, ac = inCyc(cur, se).length;
+        if (ao >= 3 && neg(prev) === b.val && ac < 3) missed.push(`${se} 기분`);
+        if (ao >= 3 && ac >= 3 && neg(prev) === b.val)
+          add("지난번과 비교", `${said} ${se}에 부정 감정이 있던 날이 ${ao}일 중 ${b.val}일이었다고 전했어요. 이번 ${se}에는 기록한 ${ac}일 중 ${neg(cur)}일이에요.`, null, { key, val: neg(cur), n: ac });
+      } else if (k === "tag" && SEASONS.includes(se) && tg) {
+        const was = inCyc(prev, se).some((x) => tagsOf(x).includes(tg)) ? 1 : 0, ds = inCyc(cur, se), now = ds.some((x) => tagsOf(x).includes(tg)) ? 1 : 0;
+        if (was === b.val && !now && ds.length < 3) missed.push(`${se} '${tg}'`);
+        if (was === b.val && (now || ds.length >= 3))
+          add("지난번과 비교", `${said} ${se}에 '${tg}'가 ${b.val ? "나타났다" : "나타나지 않았다"}고 전했어요. 이번 ${se}에는 ${now ? "다시 나타났어요" : `나타나지 않았어요 (이번 ${se} 기록 ${ds.length}일)`}.`, null, { key, val: now, n: ds.length });
+      }
+      // len은 주기 항목에 직전 길이가 이미 있어 생략, pattern은 오래된 패턴 후보로 다시 나옴
+    }
+  }
   const seenId = new Set<string>(), uniq = cands.filter((c) => !seenId.has(c.claim) && seenId.add(c.claim));
   uniq.forEach((c, i) => (c.id = `C${i + 1}`));
   const candMap = new Map(uniq.map((c) => [c.id, c]));
@@ -339,19 +424,16 @@ async function buildReportV2(db: any, user_id: string, periods: { start_date: st
     const txt = `${p.tag_answer ?? ""} ${p.memo ?? ""}`.trim();
     if (!txt) continue;
     const id = `Q${quotes.size + 1}`, when = p.cyc === cur ? "이번 사이클" : p.cyc === prev ? "직전 사이클" : "이번 생리 기간";
-    quotes.set(id, txt);
+    quotes.set(id, `${txt} [${p.season} ${p.sday}일차]`); // 응원에서 인용한 날의 계절·일차 숫자는 허용
     qLines.push(`${id}. [${when} · ${p.season} ${p.sday}일차] "${txt.slice(0, 160)}"`);
   }
 
   // 바로 앞 리포트(이번 리포트보다 먼저 끝난 생리 기준 가장 최근 1건) — 같은 말 반복 방지용
+  // 같은 말 반복 방지: 새 형식 리포트가 있으면 "우리가 한 말", 없으면 직전 옛 리포트 문장
   let prevReport = "";
-  const { data: pr } = await db.from("cycle_reports").select("ai_analysis").eq("user_id", user_id)
-    .lt("period_end_date", periods[t].end_date).order("period_end_date", { ascending: false }).limit(1).maybeSingle();
-  if (pr?.ai_analysis) {
-    let a: any = pr.ai_analysis;
-    try { if (typeof a === "string") a = JSON.parse(a); } catch { /* 원문 */ }
-    prevReport = (typeof a === "string" ? [a] : [a.summary, ...(a.discoveries ?? []).map((d: any) => d.title), a.pattern, a.encouragement]).filter(Boolean).join("\n").slice(0, 900);
-  }
+  const a0: any = pastParsed[0];
+  if (saidLines.length) prevReport = saidLines.join("\n").slice(0, 900);
+  else if (a0) prevReport = (typeof a0 === "string" ? [a0] : [a0.summary, ...(a0.discoveries ?? []).map((d: any) => d.title), a0.pattern, a0.encouragement]).filter(Boolean).join("\n").slice(0, 900);
 
   const candLines = uniq.map((c) => `${c.id} [${c.kind}] ${c.claim}`);
 
@@ -371,20 +453,20 @@ ${nFacts.join("\n")}
 【인용할 수 있는 말】 (이 사람이 직접 쓴 말)
 ${qLines.join("\n") || "없음"}
 
-${chronic.length ? `【본인이 원래 있다고 말한 증상】 ${chronic.join(", ")} — 사이클 탓으로 말하지 마세요.\n` : ""}【지난달에 이미 전한 내용 — 같은 말 반복 금지, 언급도 금지】
+${memLines.length ? `【이 사람에 대해 알고 있는 것】 (전체 기록에서 코드가 계산한 배경. 숫자는 발견 후보에 있는 것만 쓰세요)\n${memLines.join("\n")}\n\n` : ""}${saidLines.length ? `【지난번에 우리가 한 말】 (이어서 말할 때 맥락으로만 쓰세요. 여기 숫자는 근거로 쓰지 말고, 같은 돌봄 제안을 그대로 반복하지 마세요)\n${saidLines.join("\n")}\n\n` : ""}${missed.length ? `【지난번에 짚었지만 이번엔 기록이 적어 확인하지 못한 것】 ${missed.join(", ")}\n\n` : ""}${chronic.length ? `【본인이 원래 있다고 말한 증상】 ${chronic.join(", ")} — 사이클 탓으로 말하지 마세요.\n` : ""}【지난달에 이미 전한 내용 — 같은 말 반복 금지, 언급도 금지】
 ${prevReport || "없음"}
 
 【할 일】
-1. 발견 후보 중 이 사람에게 가장 의미 있는 것을 최대 3개 고르세요. [직접 쓴 말과 기록] 후보가 있으면 그중 하나는 꼭 포함하세요. 종류가 겹치지 않게, "이번 사이클"·"평소와 다름"·"직전 사이클과 비교"·"직접 쓴 말과 기록"을 우선하세요. 후보가 없으면 discoveries는 빈 배열.
+1. 발견 후보 중 이 사람에게 가장 의미 있는 것을 최대 3개 고르세요. [직접 쓴 말과 기록] 후보가 있으면 그중 하나는 꼭 포함하세요. 종류가 겹치지 않게, "이번 사이클"·"평소와 다름"·"직전 사이클과 비교"·"직접 쓴 말과 기록"을 우선하세요. [지난번과 비교] 후보가 있으면 그중 하나도 꼭 포함하세요(지난 리포트에서 짚은 것을 이번에 다시 확인해 주는 내용이에요). 지난번 돌봄 제안과 이어서 말할 때는 실제로 해 보셨는지는 모른다는 전제로 말하세요. [오래된 패턴]은 이 사람만의 긴 흐름이라 좋은 후보예요. 후보가 없으면 discoveries는 빈 배열.
 2. 고른 후보마다 (사실 나열로 끝내지 말고, 사실 → 해석 → 돌봄 순서로):
    - title: 그 후보의 내용을 20자 이내로. 후보에 없는 판단(덜했다, 좋아졌다 등)을 더하지 마세요.
    - fact: 후보의 사실을 친구에게 말하듯 자연스럽게 풀어 쓴 한 문장. 이 사람이 쓴 말은 따옴표로 그대로 옮기지 말고 "몸이 뻐근하고 목이 따갑다고 적으신 날"처럼 풀어 쓰세요. 숫자는 그 후보에 있는 것만.
    - insight: 이 사실이 이 사람에게 어떤 의미일 수 있는지 1~2문장. 후보의 "맥락"이나 그 후보에 적힌 사실(잠, 술, 앞뒤 날의 메모, 생리 직전 시기 등)만 이유로 들고, "~했을 수 있어요"처럼 가능성으로 말하세요. "때문이에요"처럼 단정하지 마세요. 앞뒤 날의 메모가 있으면 그 내용을 풀어서 이유로 이어 주세요(예: "전날 회식이 길어져 사람 만날 기운이 줄었다고 적으셨는데"). 가을 항목은 맥락이 없어도 "생리 직전 시기"라는 점을 가능성으로 이유로 들 수 있어요(다른 계절은 계절만으로 이유를 만들지 마세요). 후보와 맥락에 없는 해석(주기가 자리를 잡는 중이다, 호르몬 변화, 정상이다 등)은 새로 만들지 마세요. 맥락이 없으면 "이유는 알기 어려워요"까지만 쓰고, 기록·메모를 남겨 달라는 말은 여기 쓰지 마세요.
-   - care: 다음 같은 상황에서 해볼 구체적인 돌봄 1~2문장. 숫자 없이. 그 시기의 기분·몸 상태를 단정하지 마세요. 몸 증상(두근거림, 어지러움, 통증, 감기 기운)이면 "반복되거나 심해지면 진료를 받아보세요"를 덧붙이세요.
+   - care: 다음 같은 상황에서 해볼 구체적인 돌봄 1~2문장. 숫자 없이. 그 시기의 기분·몸 상태를 단정하지 마세요. 몸 증상(두근거림, 어지러움, 통증, 감기 기운)이면 "반복되거나 심해지면 진료를 받아보세요"를 덧붙이세요. 기록·메모를 남기라는 권유는 여기 쓰지 마세요(메모 안내는 nudge에서 한 번만).
 3. summary: 요약용 사실의 날짜와 길이로 한 문장 + 고른 후보를 한 문장으로 묶기. 새로운 판단 금지.
 4. next: null로 두세요(날짜 안내는 앱이 따로 써요).
 5. encouragement: 【인용할 수 있는 말】 중 하나를 골라 그 번호를 quote에 적고, 그 말을 따옴표 없이 풀어서 언급하고, 그날을 지나온 이 사람에게 건네는 따뜻한 말로 마무리하는 두 문장. "의지, 의지력, 몸의 리듬, 몸이 보내는 신호" 같은 매번 같은 표어는 쓰지 말고, 이번에 고른 말에 맞춰 쓰세요. 이 사람에 대한 새 분석·비교는 쓰지 마세요.
-6. nudge: 이유를 알기 어려웠던 발견이 있을 때만, 리포트 전체에서 딱 한 번 쓰는 한 문장. "힘든 날 앞뒤로 무슨 일이 있었는지 메모를 남겨 주시면, 다음엔 그 메모로 이유를 짚어 드릴게요"처럼 메모를 권하세요. 필요 없으면 null.
+6. nudge: ${missed.length ? `【지난번에 짚었지만 이번엔 기록이 적어 확인하지 못한 것】 중 하나를 숫자 없이 짚고("지난번에 함께 살펴본 봄 기분은 이번엔 기록이 적어서 확인하기 어려웠어요") 메모·기록을 권하는 한두 문장.` : saidLines.length ? "" : "아직 지난 기록이 없으니 \"지난번\" 이야기는 하지 마세요."} 그게 없으면 이유를 알기 어려웠던 발견이 있을 때만, 리포트 전체에서 딱 한 번 쓰는 한 문장. "힘든 날 앞뒤로 무슨 일이 있었는지 메모를 남겨 주시면, 다음엔 그 메모로 이유를 짚어 드릴게요"처럼 메모를 권하세요. 필요 없으면 null.
 7. diet: 다음 사이클을 위한 일반적인 식단·운동 팁 두 문장. 이 사람의 기록에 대한 주장, 숫자, 칼로리·굶기·감량 압박은 금지.
 
 【말투】 모든 문장은 "~요"로 끝나는 부드러운 존댓말. 한글·숫자·기본 문장부호만. "훨씬, 압도적, 확실히, 반드시"와 "리포트"라는 단어는 쓰지 마세요. 의학적 진단 금지.
@@ -436,7 +518,9 @@ ${prevReport || "없음"}
     .map(([se, a, b]) => `${se} ${md(newC.s + a - 1)}~${md(newC.s + b - 1)}`).join(", ");
   const wide = lens.length >= 3 && Math.max(...lens) - Math.min(...lens) >= 7;
   report.next = `이번 생리는 ${md(newC.s)}~${md(newC.e)}였어요. 평균 ${avgLen}일 주기라면 ${spans}을 지나 다음 생리는 ${md(newC.s + avgLen)}쯤 시작될 것 같아요.${wide ? " 최근 주기 차이가 커서 날짜는 달라질 수 있어요." : ""}`;
-  return { v: 2, ...report };
+  // 저장 형식 v2.1: 발견마다 key·basis(근거 숫자) + 엔진 버전·사이클 → 다음 리포트의 "우리가 한 말"
+  return { v: 2, engine: ENGINE, cycle: { start: periods[t - 1].start_date, len: curC.realLen }, ...report,
+    discoveries: (report.discoveries ?? []).map((d: any) => { const c = candMap.get(String(d?.candidate)); return { ...d, key: c?.mem?.key ?? null, basis: c?.mem ?? null }; }) };
 }
 
 // ── 메인 ─────────────────────────────────────────────
