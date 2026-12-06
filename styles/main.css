@@ -700,7 +700,6 @@ html[data-mode="dark"]{--cal-period:rgba(214,163,176,.26); --cal-pred:rgba(226,1
   font-size:13px; font-weight:300; line-height:1.85; color:var(--ink-80); word-break:keep-all; overflow-wrap:break-word}
 .ai-discovery-care span{display:block; font-size:10px; font-weight:400; letter-spacing:.12em; color:var(--ink-40); margin-bottom:3px}
 .ai-nudge{margin-top:15px; font-size:13px; font-weight:300; line-height:1.85; color:var(--ink-66); word-break:keep-all; overflow-wrap:break-word}
-.report-ai-motto{margin-top:12px; font-size:12px; font-weight:300; line-height:1.8; color:var(--ink-52); word-break:keep-all}
 .report-ai-error{padding:8px 0 4px; font-size:13px; font-weight:300; line-height:1.9; color:#A8544E}
 .report-ai-retry{margin-top:10px; background:rgba(255,255,255,.8); border:1px solid rgba(30,34,46,.10); border-radius:999px; padding:8px 16px; font-size:12px; font-weight:400; color:var(--ink-66); cursor:pointer}
 .report-section{margin-top:25px}
