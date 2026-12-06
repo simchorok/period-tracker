@@ -516,9 +516,6 @@ function renderAIAnalysis(rawText) {
   checkFeedbackComplete();
 }
 
-// 앱의 핵심 메시지 — AI 응원 문장에 매번 넣지 않고 화면에 한 번만 고정
-const REPORT_MOTTO = '지치고 예민해지는 건 의지력 문제가 아니에요. 몸의 리듬이에요.';
-
 function renderAIAnalysisV2(p) {
   const block = (label, body) => body ? `<div class="ai-block">
       <div class="report-ai-label">${label}</div>${body}
@@ -542,7 +539,6 @@ function renderAIAnalysisV2(p) {
     ${block('식단 · 운동', text(p.diet))}
     ${p.nudge ? `<div class="ai-nudge">📝 ${escapeHtml(p.nudge)}</div>` : ''}
     ${enc ? `<div class="report-ai-encouragement">${escapeHtml(enc)}</div>` : ''}
-    <div class="report-ai-motto">${REPORT_MOTTO}</div>
   `;
 }
 
