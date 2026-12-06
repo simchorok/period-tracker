@@ -80,6 +80,15 @@ const seasonSpans = (len: number, pd: number): [Season, number, number][] => {
 const spanTxt = (s: number, len: number, pd: number) =>
   seasonSpans(len, pd).map(([se, a, b]) => `${se}(${PHASE[se]}) ${md(s + a - 1)}~${md(s + b - 1)}`).join(", ");
 
+// 증상 묶음: 태그 이름이 바뀌어도(예: 복부팽만/소화불량 → 소화가 안돼요) 본인이 "원래 있다"고 한 증상을 알아봄 (generate-question과 같은 묶음)
+const CHRONIC_FAMILY: { re: RegExp; keys: string[] }[] = [
+  { re: /소화|복부팽만|메스꺼|입맛|식욕/, keys: ["소화", "복부팽만", "더부룩"] },
+  { re: /두드러기|여드름/, keys: ["두드러기", "여드름", "피부"] },
+  { re: /두통/, keys: ["두통"] },
+  { re: /생리통|복통|허리|쑤셔|유방통/, keys: ["생리통", "복통", "허리", "쑤시", "유방"] },
+  { re: /기력|방전|처져|무기력/, keys: ["기력", "방전", "피곤"] },
+];
+
 // ── 검증 ──
 const NUM = /\d+(?:[./~]\d+)*/g;
 const norm = (t: string) => t.replace(/\.0\b/g, "");
@@ -202,7 +211,7 @@ async function buildReportV2(db: any, user_id: string, periods: { start_date: st
   const chronic = [...symptomTags].filter((tg) => tg.split("/").some((part) => {
     const stem = part.replace(/(해요|어요|아요|예요|이에요)$/, "").replace(/\s/g, "");
     return stem.length >= 2 && chronicSentences.some((x: string) => x.includes(stem));
-  }));
+  }) || CHRONIC_FAMILY.some((f) => f.re.test(tg) && f.keys.some((k) => chronicSentences.some((x: string) => x.includes(k)))));
   const usable = (tg: string) => !chronic.includes(tg);
 
   const inCyc = (ci: number, s: Season) => placed.filter((p) => p.cyc === ci && p.season === s);
