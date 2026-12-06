@@ -480,6 +480,14 @@ function renderAIAnalysis(rawText) {
     return;
   }
 
+  // 새 형식(v2): 코드가 확인한 발견 → AI가 사실·해석·케어로 풀어 씀
+  if (Array.isArray(parsed.discoveries)) {
+    el.innerHTML = renderAIAnalysisV2(parsed);
+    checkFeedbackComplete();
+    return;
+  }
+
+  // 옛 형식(v1): 이미 저장된 리포트는 다시 만들지 않으므로 계속 그린다
   const noDataMsg = '상태 기록을 남기면 이 부분의 인사이트를 더 받을 수 있어요.';
 
   el.innerHTML = `
@@ -506,6 +514,36 @@ function renderAIAnalysis(rawText) {
     ${parsed.encouragement ? `<div class="report-ai-encouragement">${escapeHtml(parsed.encouragement)}</div>` : ''}
   `;
   checkFeedbackComplete();
+}
+
+// 앱의 핵심 메시지 — AI 응원 문장에 매번 넣지 않고 화면에 한 번만 고정
+const REPORT_MOTTO = '지치고 예민해지는 건 의지력 문제가 아니에요. 몸의 리듬이에요.';
+
+function renderAIAnalysisV2(p) {
+  const block = (label, body) => body ? `<div class="ai-block">
+      <div class="report-ai-label">${label}</div>${body}
+    </div>` : '';
+  const text = (t) => t ? `<div class="report-ai-text">${escapeHtml(t)}</div>` : '';
+
+  const discoveries = (p.discoveries || []).filter(d => d && (d.title || d.fact)).map(d => `
+      <div class="ai-discovery">
+        <div class="ai-discovery-title">${escapeHtml(d.title)}</div>
+        ${text(d.fact)}
+        ${d.insight ? `<div class="report-ai-text ai-discovery-insight">${escapeHtml(d.insight)}</div>` : ''}
+        ${d.care ? `<div class="ai-discovery-care"><span>이렇게 돌봐요</span>${escapeHtml(d.care)}</div>` : ''}
+      </div>`).join('');
+
+  const enc = typeof p.encouragement === 'string' ? p.encouragement : p.encouragement?.text;
+
+  return `
+    ${block('이번 사이클 요약', text(p.summary) || '<div class="report-ai-text">-</div>')}
+    ${block('이번 사이클에서 찾은 것', discoveries)}
+    ${block('다음 사이클 예고', text(p.next))}
+    ${block('식단 · 운동', text(p.diet))}
+    ${p.nudge ? `<div class="ai-nudge">📝 ${escapeHtml(p.nudge)}</div>` : ''}
+    ${enc ? `<div class="report-ai-encouragement">${escapeHtml(enc)}</div>` : ''}
+    <div class="report-ai-motto">${REPORT_MOTTO}</div>
+  `;
 }
 
 function retryAIAnalysis() {
