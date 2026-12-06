@@ -81,15 +81,30 @@ const spanTxt = (s: number, len: number, pd: number) =>
   seasonSpans(len, pd).map(([se, a, b]) => `${se}(${PHASE[se]}) ${md(s + a - 1)}~${md(s + b - 1)}`).join(", ");
 
 // 증상 묶음: 태그 이름이 바뀌어도(예: 복부팽만/소화불량 → 소화가 안돼요) 본인이 "원래 있다"고 한 증상을 알아봄 (generate-question과 같은 묶음)
-const CHRONIC_FAMILY: { re: RegExp; keys: string[] }[] = [
-  { re: /소화|복부팽만|더부룩/, keys: ["소화", "복부팽만", "더부룩"] },
-  { re: /메스꺼/, keys: ["메스꺼"] },
-  { re: /식욕|입맛/, keys: ["식욕", "입맛"] },
-  { re: /두드러기|여드름/, keys: ["두드러기", "여드름", "피부"] },
-  { re: /두통/, keys: ["두통"] },
-  { re: /생리통|복통|허리|쑤셔|유방통/, keys: ["생리통", "복통", "허리", "쑤시", "유방"] },
-  { re: /기력|방전|처져|무기력/, keys: ["기력", "방전", "피곤"] },
+// 태그별 표(오늘의 질문과 같은 목록): 본인 글에서 이 증상을 알아볼 단어. 띄어쓰기 없이 비교
+const CHRONIC_KEYS: { tags: string[]; keys: string[] }[] = [
+  { tags: ["소화가 안돼요", "복부팽만/소화불량"], keys: ["소화", "복부팽만", "더부룩", "체했"] },
+  { tags: ["메스꺼움"], keys: ["메스꺼", "울렁"] },
+  { tags: ["식욕이 늘었어요"], keys: ["식욕이늘", "식욕터", "식욕폭발", "폭식"] },
+  { tags: ["입맛이 없어요", "식욕이 줄었어요"], keys: ["입맛이없", "입맛없", "식욕이없", "식욕없", "식욕이줄"] },
+  { tags: ["단 게 당겨요"], keys: ["단게당", "단거당", "단것이당", "단게땡", "단거땡"] },
+  { tags: ["두드러기/여드름"], keys: ["두드러기", "여드름", "뾰루지", "피부트러블"] },
+  { tags: ["두통"], keys: ["두통", "머리아", "머리가아"] },
+  { tags: ["생리통", "생리통(복통)"], keys: ["생리통"] },
+  { tags: ["복통"], keys: ["복통", "배아프", "배가아"] },
+  { tags: ["허리통증"], keys: ["허리"] },
+  { tags: ["유방통"], keys: ["유방", "가슴통", "가슴이아"] },
+  { tags: ["온 몸이 쑤셔요"], keys: ["쑤시", "쑤셔", "몸살", "근육통"] },
+  { tags: ["어지러워요"], keys: ["어지러", "어지럽"] },
+  { tags: ["냉이 많아요"], keys: ["냉이", "분비물"] },
+  { tags: ["붓기가 있어요"], keys: ["붓기", "부종", "부었", "부어"] },
+  { tags: ["기력이 없어요"], keys: ["기력"] },
+  { tags: ["좀 처져요"], keys: ["처져", "처지"] },
+  { tags: ["완전 방전"], keys: ["방전"] },
+  { tags: ["피곤해요"], keys: ["피곤", "피로"] },
 ];
+const chronicKeysOf = (tg: string) => [...(CHRONIC_KEYS.find((r) => r.tags.some((t) => t.replace(/\s/g, "") === tg.replace(/\s/g, "")))?.keys ?? []),
+  ...tg.split("/").map((p) => p.replace(/\(.*\)/, "").replace(/\s/g, "").replace(/(해요|어요|아요|예요|이에요)$/, "")).filter((x) => x.length >= 2)];
 
 // ── 검증 ──
 const NUM = /\d+(?:[./~]\d+)*/g;
@@ -210,10 +225,7 @@ async function buildReportV2(db: any, user_id: string, periods: { start_date: st
   // 문장 단위로 "만성·원래·평소에도"가 들어간 문장만 보고, 신체 증상 태그만 대상
   const chronicSentences = (allText ?? []).flatMap((r: { tag_answer: string | null; memo: string | null }) => `${r.tag_answer ?? ""} ${r.memo ?? ""}`.split(/[.!?\n]|(?<=[가-힣])\s{2,}/))
     .filter((x: string) => /(만성|원래|평소에도)/.test(x)).map((x: string) => x.replace(/\s/g, ""));
-  const chronic = [...symptomTags].filter((tg) => tg.split("/").some((part) => {
-    const stem = part.replace(/(해요|어요|아요|예요|이에요)$/, "").replace(/\s/g, "");
-    return stem.length >= 2 && chronicSentences.some((x: string) => x.includes(stem));
-  }) || CHRONIC_FAMILY.some((f) => f.re.test(tg) && f.keys.some((k) => chronicSentences.some((x: string) => x.includes(k)))));
+  const chronic = [...symptomTags].filter((tg) => chronicKeysOf(tg).some((k) => chronicSentences.some((x: string) => x.includes(k))));
   const usable = (tg: string) => !chronic.includes(tg);
 
   const inCyc = (ci: number, s: Season) => placed.filter((p) => p.cyc === ci && p.season === s);
