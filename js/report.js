@@ -170,7 +170,7 @@ function renderReportPhases(records, lastRecord) {
     const d = new Date(start);
     d.setDate(d.getDate() + day - 1);
     const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    const phase = getCyclePhase(day, cycle);
+    const phase = getCyclePhase(day, cycle, lastRecord.end ? dateDiff(lastRecord.end, lastRecord.start) + 1 : undefined);
     const log = logs[ds];
     if (!log) continue;
     const tags = [...(log.mood||[]), ...(log.symptom||[]), ...(log.energy||[])];
@@ -285,7 +285,7 @@ function renderReportForecast(records, lastRecord) {
       const d = new Date(start);
       d.setDate(d.getDate() + day - 1);
       const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-      const phase = getCyclePhase(day, cycle);
+      const phase = getCyclePhase(day, cycle, (r.end ? dateDiff(r.end, r.start) + 1 : undefined));
       const log = logs[ds];
       if (!log) continue;
       const tags = [...(log.mood||[]), ...(log.symptom||[])];

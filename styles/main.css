@@ -1061,6 +1061,7 @@ html[data-mode="dark"]{--surf-solid:#1A1622}
 .h-ins-orb{width:18px; height:18px; border-radius:50%; background:var(--orb); display:block}
 .h-ins-lead{margin:0; font-family:var(--serif); font-size:19px; line-height:1.65; color:var(--t1)}
 .h-ins-p{margin:10px 0 0; font-size:15px; line-height:1.65; color:var(--t2)}
+.h-ins-small{margin:14px 0 0; padding-top:12px; border-top:1px solid var(--line, rgba(0,0,0,.06)); font-size:12.5px; line-height:1.6; color:var(--t3, var(--t2))}
 .h-ins-empty{margin:0; font-size:15px; line-height:1.8; color:var(--t2); text-align:center}
 
 .h-week{margin-top:28px}
