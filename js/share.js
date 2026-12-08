@@ -146,7 +146,7 @@ function pickShareTags(records, logs, today, phaseCls, cycleDay, cycle) {
     for (let d = 1; d <= cycle; d++) {
       const ds = addDays(r.start, d - 1);
       if (ds >= today) continue;
-      const samePhase = getCyclePhase(d, cycle) === phaseCls;
+      const samePhase = getCyclePhase(d, cycle, (r.end ? dateDiff(r.end, r.start) + 1 : undefined)) === phaseCls;
       const nearDay = Math.abs(d - cycleDay) <= 2;
       if (!samePhase && !nearDay) continue;
       const log = logs[ds];
@@ -199,9 +199,11 @@ function buildShareSnapshot() {
   const today = getTodayStr();
   const sorted = [...records].sort((a, b) => a.start > b.start ? 1 : -1);
   const last = sorted[sorted.length - 1];
-  const cycle = calcAvgCycle(records);
+  // 홈과 같은 계절 계산 (서버 기준)
+  const info = seasonInfoAt(records, today);
+  const cycle = info ? info.len : serverCycleLen(records);
   const cycleDay = Math.max(1, Math.min(dateDiff(today, last.start) + 1, cycle));
-  const phaseCls = getCyclePhase(cycleDay, cycle);
+  const phaseCls = info ? info.key : getCyclePhase(cycleDay, cycle);
   const phase = SHARE_PHASES[phaseCls];
 
   const { tags, tagSource } = pickShareTags(records, logs, today, phaseCls, cycleDay, cycle);

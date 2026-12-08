@@ -60,13 +60,13 @@ function renderHeroDate() {
 }
 
 /* 사이클 진행 라인: 네 계절 구간 비율 + 오늘 위치 */
-function renderCycleProgress(day, cycleLen) {
+function renderCycleProgress(day, cycleLen, periodDays) {
   const box = document.getElementById('cycle-progress');
   if (!box) return;
   const cycle = Math.min(45, Math.max(10, Math.round(cycleLen || 28)));
   const has = day > 0;
-  const bounds = (typeof seasonBounds === 'function') ? seasonBounds(cycle) : [];
-  const cur = has ? getCyclePhase(Math.min(day, cycle), cycle) : null;
+  const bounds = (typeof seasonBounds === 'function') ? seasonBounds(cycle, periodDays) : [];
+  const cur = has ? getCyclePhase(Math.min(day, cycle), cycle, periodDays) : null;
 
   let bars = '', labels = '';
   bounds.forEach(b => {
@@ -124,118 +124,71 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /* ── 홈: 인사이트 · 요약 · 배란/가임기 · 공유 · 리포트 띠 ── */
 
-// 오늘의 인사이트 (운영 updateInsightCard 로직 그대로, 이모지만 뺐다)
-const INSIGHT_PHASE = {
-  winter: '몸이 가장 많은 에너지를 쓰는 시기예요. 무리하지 않는 게 최선이에요.',
-  spring: '에너지가 서서히 올라오는 시기예요. 새로운 걸 시작하기 좋아요.',
-  summer: '에너지와 자신감이 최고조인 시기예요. 중요한 일은 지금 하세요.',
-  autumn: '몸이 생리를 준비하는 시기예요. 감정 기복과 신체 증상이 자연스럽게 나타날 수 있어요.',
+// 오늘의 예보 (작업 기획서 E): 서버 today-forecast가 지난 기록·회원 메모리로 2~3줄을 만들어 준다.
+// 하루 한 번만 받아 기기에 저장 (사용자·날짜별). 아래에 식단 한 줄, 가을엔 몸무게 한 줄을 작게 붙인다.
+const FORECAST_DIET = {
+  winter: '철분이 많은 살코기·시금치·두부를 챙기고, 운동은 가볍게 해 봐요.',
+  spring: '단백질과 채소를 고루 먹고, 근력 운동을 조금 늘려 봐도 좋아요.',
+  summer: '단백질을 충분히 챙기고, 강도 있는 운동도 괜찮아요.',
+  autumn: '짠 음식을 줄이면 붓기가 덜할 수 있어요. 운동은 요가나 가벼운 유산소로요.',
 };
-const INSIGHT_PATTERN = {
-  '예민해요': '이 시기마다 예민해지는 패턴이 있어요. 성격이 아니라 호르몬이에요.',
-  '무기력해요': '이 시기엔 에너지가 떨어지는 게 반복되고 있어요. 오늘 아무것도 하기 싫은 건 충분히 이유가 있어요.',
-  '불안해요': '이 시기마다 불안감이 올라오는 패턴이 있어요. 호르몬 변화가 감정에 영향을 주는 거예요.',
-  '슬퍼요': '이 시기에 감정이 가라앉는 패턴이 있어요. 지나가는 리듬이에요.',
-  '우울해요': '이 시기에 반복적으로 우울감이 오고 있어요. 몸의 신호예요, 자책하지 마요.',
-  '감정이 오락가락해요': '이 시기에 감정 기복이 반복되는 패턴이 있어요. 호르몬이 만드는 거예요.',
-  '두통': '이 시기마다 두통이 오는 패턴이 있어요. 호르몬 변화 때문이에요.',
-  '생리통': '생리 때마다 통증이 오는 패턴이 있어요. 미리 대비하면 훨씬 나아요.',
-  '복통': '이 시기에 복통이 반복되고 있어요. 따뜻하게 해주는 게 도움이 돼요.',
-  '붓기가 있어요': '이 시기마다 붓기가 오는 패턴이 있어요. 호르몬 때문에 수분이 쌓이는 거예요.',
-  '식욕이 늘었어요': '이 시기마다 식욕이 늘어나는 패턴이 있어요. 몸이 에너지를 더 원하는 거예요.',
-  '완전 방전': '이 시기마다 에너지가 바닥나는 패턴이 있어요. 오늘은 쉬는 게 맞아요.',
-  '온 몸이 쑤셔요': '이 시기에 몸이 쑤시는 패턴이 있어요. 몸이 보내는 신호예요.',
-  '기력이 없어요': '이 시기에 기력이 없는 게 반복되고 있어요. 몸이 쉬고 싶다는 신호예요.',
-};
-const INSIGHT_ADVICE = {
-  '두통': '두통약을 미리 챙겨두고, 수분을 충분히 마셔봐요.',
-  '생리통': '핫팩을 배에 올려두고, 진통제를 미리 먹어두는 게 좋아요.',
-  '복통': '따뜻한 음료를 마시고 배를 따뜻하게 해주세요.',
-  '붓기가 있어요': '짠 음식을 줄이고 물을 많이 마셔봐요.',
-  '식욕이 늘었어요': '건강한 간식을 미리 챙겨두면 폭식을 줄이는 데 도움이 돼요.',
-  '입맛이 없어요': '부담 없이 먹을 수 있는 가벼운 음식을 챙겨봐요.',
-  '완전 방전': '철분이 부족할 수 있어요. 철분 보충제를 챙겨봐요.',
-  '무기력해요': '가볍게 스트레칭만 해도 혈액순환에 도움이 돼요.',
-  '냉이 많아요': '배란기나 생리 전 분비물이 늘어나는 건 자연스러워요. 방수 팬티를 미리 준비해두면 훨씬 편해요.',
-  '온 몸이 쑤셔요': '따뜻한 물로 반신욕을 해보는 건 어때요.',
-  '예민해요': '카페인을 줄이고 따뜻한 음료로 바꿔봐요.',
-  '우울해요': '오늘은 나를 다독이는 시간을 가져봐요. 가볍게 산책하거나 좋아하는 음악을 들어봐요.',
-  '불안해요': '천천히 깊게 호흡해봐요. 불안한 감정을 일기에 적으면 마음이 한결 가벼워져요.',
-  '단 게 당겨요': '설탕 대신 과일이나 다크초콜릿으로 달콤함을 채워봐요.',
-  '두드러기/여드름': '세안을 꼼꼼히 하고 보습을 충분히 해줘요.',
-  '메스꺼움': '공복을 피하고 소량씩 자주 먹어봐요.',
-  '허리통증': '스트레칭이나 핫팩으로 허리를 풀어줘봐요.',
-  '유방통': '카페인을 줄이면 유방통이 완화되는 경우가 있어요.',
-};
-const INSIGHT_PHYSICAL = ['생리통', '복통', '두통', '온 몸이 쑤셔요', '메스꺼움', '어지러워요', '유방통', '허리통증', '붓기가 있어요', '냉이 많아요', '식욕이 늘었어요', '입맛이 없어요', '단 게 당겨요'];
-const INSIGHT_EMOTIONAL = ['우울해요', '불안해요', '무기력해요', '슬퍼요', '예민해요', '감정이 오락가락해요', '기력이 없어요'];
+const FORECAST_WEIGHT = '몸무게가 1~2kg 늘어도 붓기일 수 있어요.';
+let _forecastLoading = null;
 
-function _insightRepeatTag(records, phase, todayTags, cycle, logs) {
-  const sorted = [...records].sort((a, b) => a.start > b.start ? 1 : -1);
-  const counts = {};
-  sorted.forEach((r, i) => {
-    if (i === sorted.length - 1) return;
-    for (let day = 1; day <= cycle; day++) {
-      const ds = addDays(r.start, day - 1);
-      if (getCyclePhase(day, cycle) !== phase) continue;
-      const log = logs[ds];
-      if (!log) continue;
-      [...(log.mood || []), ...(log.symptom || []), ...(log.energy || [])].forEach(t => { counts[t] = (counts[t] || 0) + 1; });
-    }
-  });
-  const threshold = Math.max(1, Math.floor((sorted.length - 1) * 0.4));
-  for (const t of todayTags) if (counts[t] >= threshold && INSIGHT_PATTERN[t]) return t;
-  return null;
+function _forecastKey(uid, day) { return `forecast:${uid}:${day}`; }
+function _forecastPaint(card, body, lines, phase) {
+  const esc = (t) => (typeof escapeHtml === 'function' ? escapeHtml(t) : t);
+  let html = (lines || []).map((t, i) => `<p class="${i === 0 ? 'h-ins-lead' : 'h-ins-p'}">${esc(t)}</p>`).join('');
+  const small = [];
+  if (phase && FORECAST_DIET[phase]) small.push(FORECAST_DIET[phase]);
+  if (phase === 'autumn' && typeof hasAnyWeight === 'function' && hasAnyWeight()) small.push(FORECAST_WEIGHT);
+  if (small.length) html += `<p class="h-ins-small">${small.map(esc).join(' ')}</p>`;
+  body.innerHTML = html;
+  card.hidden = false;
 }
 
 function renderInsight(records) {
   const card = document.getElementById('insight-card');
   const body = document.getElementById('insight-body');
   if (!card || !body) return;
-  const esc = (t) => (typeof escapeHtml === 'function' ? escapeHtml(t) : t);
   if (!records || !records.length) {
-    body.innerHTML = '<p class="h-ins-empty">생리 기록을 입력하면 맞춤 인사이트를 드려요</p>';
+    body.innerHTML = '<p class="h-ins-empty">생리 기록을 입력하면 맞춤 예보를 드려요</p>';
     card.hidden = false;
     return;
   }
   const today = getTodayStr();
-  const logs = loadLogs();
-  const todayLog = logs[today];
-  const todayTags = todayLog ? [...(todayLog.mood || []), ...(todayLog.symptom || []), ...(todayLog.energy || []), ...(todayLog.etc || [])] : [];
-  const sorted = [...records].sort((a, b) => a.start > b.start ? -1 : 1);
-  const last = sorted[0];
-  const cycle = calcAvgCycle(records);
-  const dayOfCycle = dateDiff(today, last.start) + 1;
-  if (dayOfCycle < 1 || dayOfCycle > cycle + 5) { card.hidden = true; return; }
-  const phase = getCyclePhase(dayOfCycle, cycle);
-  const pred = getNextPredictions(records);
-  const daysUntil = pred ? dateDiff(pred.nextStart, today) : null;
+  const info = seasonInfoAt(records, today);
+  // 예정일이 지났으면 예보를 쉬어 감 (계절이 맞지 않음)
+  if (!info || info.over) { card.hidden = true; return; }
+  const uid = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
+  if (!uid || typeof sb === 'undefined') { card.hidden = true; return; }
 
-  const parts = [INSIGHT_PHASE[phase]];
-  if (records.length >= 2 && todayTags.length) {
-    const t = _insightRepeatTag(records, phase, todayTags, cycle, logs);
-    if (t) parts.push(INSIGHT_PATTERN[t]);
-  }
-  if (phase === 'winter') {
-    parts.push(dateDiff(last.end, today) >= 0
-      ? '생리 중이에요. 이 시기가 지나면 에너지가 다시 올라와요.'
-      : '생리가 끝났어요. 몸이 서서히 회복되고 있어요.');
-  } else if (daysUntil !== null && daysUntil >= 0) {
-    if (daysUntil >= 7) parts.push(`다음 생리까지 ${daysUntil}일 남았어요. 지금부터 무리하지 않는 게 좋아요.`);
-    else if (daysUntil >= 3) parts.push(`생리까지 ${daysUntil}일 남았어요. 슬슬 몸이 신호를 보내기 시작할 거예요.`);
-    else if (daysUntil >= 1) parts.push('곧 생리가 시작될 것 같아요. 따뜻하게 준비해두세요.');
-    else parts.push('오늘이 예상 생리 시작일이에요. 몸을 따뜻하게 해주세요.');
-  }
-  if (todayTags.length) {
-    const ph = INSIGHT_PHYSICAL.find(t => todayTags.includes(t) && INSIGHT_ADVICE[t]);
-    const em = INSIGHT_EMOTIONAL.find(t => todayTags.includes(t) && INSIGHT_ADVICE[t]);
-    if (ph) parts.push(INSIGHT_ADVICE[ph]);
-    if (em) parts.push(INSIGHT_ADVICE[em]);
-  }
-  if (typeof DIET_TIP !== 'undefined' && DIET_TIP[phase]) parts.push(DIET_TIP[phase]);
-  if (phase === 'autumn' && typeof hasAnyWeight === 'function' && hasAnyWeight()) parts.push(WEIGHT_SWELL);
-  body.innerHTML = parts.map((t, i) => `<p class="${i === 0 ? 'h-ins-lead' : 'h-ins-p'}">${esc(t)}</p>`).join('');
-  card.hidden = false;
+  const key = _forecastKey(uid, today);
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { saved = null; }
+  if (saved && Array.isArray(saved.lines)) { _forecastPaint(card, body, saved.lines, info.key); return; }
+  if (saved && saved.lines === null) { card.hidden = true; return; }
+  if (_forecastLoading === key) return;
+
+  _forecastLoading = key;
+  (async () => {
+    try {
+      const { data, error } = await sb.functions.invoke('today-forecast', { body: { user_id: uid, date: today } });
+      if (error || !data) throw error || new Error('no data');
+      const lines = Array.isArray(data.lines) ? data.lines.filter(x => typeof x === 'string').slice(0, 3) : null;
+      try {
+        // 지난 날짜 저장분은 지움
+        Object.keys(localStorage).filter(k => k.startsWith(`forecast:${uid}:`) && k !== key).forEach(k => localStorage.removeItem(k));
+        localStorage.setItem(key, JSON.stringify({ lines, hook: data.hook || null, tag: data.tag || null }));
+      } catch (_) {}
+      if (lines && lines.length) _forecastPaint(card, body, lines, info.key);
+      else card.hidden = true;
+    } catch (_) {
+      card.hidden = true; // 실패하면 저장하지 않음 → 다음에 홈을 열 때 다시 시도
+    } finally {
+      if (_forecastLoading === key) _forecastLoading = null;
+    }
+  })();
 }
 
 function renderHomeExtras(records) {
@@ -345,7 +298,6 @@ const DIET_TIP = {
   summer: '에너지가 높아 강도 있는 운동도 잘 맞아요. 단백질을 충분히 챙겨주세요.',
   autumn: '단 게 당기기 쉬운 시기예요. 짠 음식을 줄이면 붓기가 덜하고, 운동은 요가나 가벼운 유산소로 바꿔도 괜찮아요.',
 };
-const WEIGHT_SWELL = '이 시기엔 붓기 때문에 몸무게가 1~2kg 늘 수 있어요. 실패가 아니에요.';
 
 function _fmtKg(v) { return (Math.round(v * 10) / 10).toFixed(1); }
 
@@ -356,10 +308,9 @@ function seasonOfDate(ds, records) {
   let base = null;
   for (const r of asc) { if (r.start <= ds) base = r; else break; }
   if (!base) return null;
-  const cycle = calcAvgCycle(records);
-  const day = dateDiff(ds, base.start) + 1;
-  if (day < 1 || day > cycle + 15) return null;
-  return getCyclePhase(Math.min(day, cycle), cycle);
+  const info = seasonInfoAt(records, ds);
+  if (!info || info.day < 1 || info.day > info.len + 15) return null;
+  return info.key;
 }
 
 // 기간 안의 몸무게 기록 [{d, w}] (날짜 오름차순)
