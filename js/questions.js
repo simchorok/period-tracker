@@ -20,9 +20,10 @@ function getTopPriorityTag(tags) {
   return tags[0] ?? null;
 }
 
-function showQuestionBanner(logDate, allTags) {
+// 태그가 없어도 오늘 메모가 있으면 질문을 띄운다 (서버가 메모를 최우선으로 읽음)
+function showQuestionBanner(logDate, allTags, hasMemo = false) {
   const topTag = getTopPriorityTag(allTags);
-  if (!topTag) return;
+  if (!topTag && !hasMemo) return;
   currentQuestionDate = logDate;
   currentQuestionTag = topTag;
   currentQuestionText = null;
@@ -52,15 +53,16 @@ async function checkQuestionBanner() {
   if (localStorage.getItem(`question_dismissed_${today}`)) { clearQuestionBanner(); return; }
 
   const { data } = await sb.from('daily_logs')
-    .select('mood, symptom, energy, tag_answer')
+    .select('mood, symptom, energy, memo, tag_answer')
     .eq('user_id', currentUser.id)
     .eq('log_date', today)
     .maybeSingle();
 
   if (!data) { clearQuestionBanner(); return; }
   const allTags = [...(data.mood||[]), ...(data.symptom||[]), ...(data.energy||[])];
-  if (allTags.length && !data.tag_answer) {
-    showQuestionBanner(today, allTags);
+  const hasMemo = !!data.memo?.trim();
+  if ((allTags.length || hasMemo) && !data.tag_answer) {
+    showQuestionBanner(today, allTags, hasMemo);
   } else {
     clearQuestionBanner();
   }
@@ -71,7 +73,7 @@ let _questionGenerating = false;
 async function openQuestionModal() {
   if (!currentUser) return;
 
-  if (!currentQuestionDate || !currentQuestionTag) {
+  if (!currentQuestionDate) {
     showToast('오늘 상태를 남기면 달이 질문을 보내요');
     return;
   }

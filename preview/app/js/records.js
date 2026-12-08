@@ -426,14 +426,16 @@ async function saveLog() {
     if (hasAny) {
       logs[logTargetDate] = entry;
       if (currentUser) await saveLogToDB(logTargetDate, entry);
-      // 질문 배너 노출 (오늘 날짜 + 태그 있음 + 오늘 dismiss 안 했음 + 질문 답변 없음)
-      const allTags = [...entry.mood, ...entry.symptom, ...entry.energy, ...entry.etc];
+      // 질문 배너 노출 (오늘 날짜 + 태그나 메모 있음 + 오늘 dismiss 안 했음 + 질문 답변 없음)
+      // 메모는 위에서 서버 저장(await)을 마친 뒤라, 질문을 열면 서버가 오늘 메모를 읽을 수 있다
+      // 질문 서버는 기분·증상·에너지 태그만 보므로 기타(etc)는 빼고 센다
+      const allTags = [...entry.mood, ...entry.symptom, ...entry.energy];
       const today = getTodayStr();
       const alreadyDismissed = localStorage.getItem(`question_dismissed_${today}`);
       const existingLog = logs[today];
       const alreadyAnswered = existingLog?.tag_answer;
-      if (allTags.length > 0 && logTargetDate === today && !alreadyDismissed && !alreadyAnswered) {
-        showQuestionBanner(logTargetDate, allTags);
+      if ((allTags.length > 0 || entry.memo) && logTargetDate === today && !alreadyDismissed && !alreadyAnswered) {
+        showQuestionBanner(logTargetDate, allTags, !!entry.memo);
       }
     } else {
       const hadLog = !!logs[logTargetDate];
