@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { refreshMemory, summarizeCauses } from "../_shared/memory.ts";
 
 // ── 환경변수 ──────────────────────────────────────────
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -662,6 +663,32 @@ Deno.serve(async (req) => {
         return okRes({ status: "already_exists", ai_analysis: existingByStart.ai_analysis });
     }
 
+    // ── 리포트 발행 뒤 회원 메모리 재정리 (기획서 F 원칙 11·13): 코드 항목 전체 다시 맞추기 + 이유 단서 AI 정리.
+    // 응답을 늦추지 않도록 뒤에서 실행하고, 실패해도 리포트에는 영향 없음
+    const afterReport = (fromDate: string | null) => {
+      const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+      const from = fromDate ?? new Date(Date.now() - 60 * 86400_000 + 9 * 3600_000).toISOString().slice(0, 10);
+      const callMem = async (messages: { role: string; content: string }[]) => {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-api-key": claudeApiKey, "anthropic-version": "2023-06-01" },
+          body: JSON.stringify({ model: MODEL_V2, max_tokens: 3000, messages }),
+        });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.error?.message ?? "Claude API error");
+        return (out.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("") as string;
+      };
+      const job = (async () => {
+        try {
+          const r = await refreshMemory(db, user_id);
+          const c = await summarizeCauses(db, user_id, from, today, callMem);
+          await refreshMemory(db, user_id);
+          console.log("MEMORY " + JSON.stringify({ rebuilt: r?.upserted ?? 0, causes: c }));
+        } catch (e) { console.log("MEMORY_ERR " + String(e)); }
+      })();
+      try { (globalThis as any).EdgeRuntime?.waitUntil?.(job); } catch { /* 지원 안 하면 그냥 진행 */ }
+    };
+
     // ── v2: 직전 생리 기록이 있으면 새 엔진(발견·해석·케어). 첫 생리이거나 생리 기록이 없으면 아래 옛 방식 ──
     if (case_type === "CASE1") {
       const { data: periodsAsc } = await db.from("period_records").select("start_date, end_date")
@@ -683,6 +710,7 @@ Deno.serve(async (req) => {
           await refund();
           return errorRes("리포트 저장 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500);
         }
+        afterReport(list[t - 1].start_date);
         return okRes({ status: "success", ai_analysis: aiAnalysisV2 });
       }
     }
@@ -1012,6 +1040,7 @@ diet (2문장):
       return errorRes("리포트 저장 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500);
     }
 
+    afterReport(null);
     return okRes({ status: "success", ai_analysis: aiAnalysis });
 
   } catch {
