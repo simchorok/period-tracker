@@ -1,0 +1,63 @@
+# PR 보안검토 (고정 규칙)
+# - PR이 열리거나, 새 커밋이 올라올 때마다 Claude가 바뀐 코드를 보안 관점으로 검토합니다.
+# - 이슈가 있으면 PR에 줄 단위 코멘트를 남기고, 이 검사는 빨간 X(실패)로 표시됩니다.
+# - 이슈가 없으면 초록 체크로 끝납니다.
+# - 필요한 비밀값: 저장소 Settings → Secrets and variables → Actions → CLAUDE_API_KEY
+name: 보안검토
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: security-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  security-review:
+    name: 보안검토 (Claude)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: API 키 확인
+        env:
+          HAS_KEY: ${{ secrets.CLAUDE_API_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::error::CLAUDE_API_KEY 비밀값이 없습니다. 저장소 Settings → Secrets and variables → Actions 에서 CLAUDE_API_KEY 를 추가해 주세요."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+
+      - name: Claude 보안검토 실행
+        id: review
+        uses: anthropics/claude-code-security-review@main
+        with:
+          claude-api-key: ${{ secrets.CLAUDE_API_KEY }}
+          claude-model: claude-sonnet-5-5
+          comment-pr: true
+          run-every-commit: true
+          exclude-directories: design-screens,design-system,assets
+          custom-security-scan-instructions: .github/security/scan-instructions.txt
+          false-positive-filtering-instructions: .github/security/false-positive-filtering.txt
+
+      - name: 결과 판정
+        env:
+          FINDINGS: ${{ steps.review.outputs.findings-count }}
+        run: |
+          COUNT="${FINDINGS:-0}"
+          if [ "$COUNT" -gt 0 ]; then
+            echo "## 🔴 보안검토: 이슈 ${COUNT}건" >> "$GITHUB_STEP_SUMMARY"
+            echo "PR의 줄 단위 코멘트를 확인하고 고친 뒤 커밋을 올리면 다시 검토합니다." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::보안 이슈 ${COUNT}건이 발견되었습니다. PR 코멘트를 확인해 주세요."
+            exit 1
+          fi
+          echo "## 🟢 보안검토: 이슈 없음" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,38 @@
+**언어:**
+- 모든 finding의 description, exploit_scenario, recommendation은 한국어로, 비개발자도 이해할 수 있게 쉽게 쓴다.
+
+**이 서비스의 배경 (달의기록):**
+- 생리 주기·증상·메모 등 건강 관련 민감정보를 다루는 단일 HTML PWA(GitHub Pages)이다.
+- 백엔드는 Supabase(Postgres + RLS)와 Supabase Edge Functions(Deno)이며, Edge Function이 Claude API를 호출한다.
+- 로그인은 카카오 OAuth(Supabase Auth)이다.
+
+**Supabase RLS·DB 권한:**
+- 새 테이블/뷰/함수 마이그레이션에서 RLS가 꺼져 있거나(enable row level security 누락), 정책이 auth.uid()로 본인 행만 허용하지 않는 경우
+- using (true), with check (true)처럼 모든 사용자에게 열려 있는 정책, anon 역할에 민감 테이블 권한을 준 grant
+- security definer 함수가 search_path를 고정하지 않거나, 인자로 받은 user_id를 그대로 믿고 다른 사람 데이터를 읽고 쓰는 경우
+- 뷰가 security_invoker 없이 RLS를 우회해 다른 회원 데이터를 노출하는 경우
+
+**Edge Function 인증·인가:**
+- 요청의 Authorization JWT를 검증(supabase.auth.getUser 등)하지 않고 처리하거나, 요청 본문/쿼리의 user_id를 믿고 service role 클라이언트로 다른 회원 데이터에 접근하는 경우
+- service role 클라이언트로 조회·수정할 때 검증된 사용자 id로 범위를 제한하지 않는 경우
+- 운영자 전용/테스트용 함수가 비밀값 확인 없이 누구나 호출 가능한 경우
+- AI 호출 하루 한도(ai_usage)나 동의(user_consents) 확인을 건너뛰거나 클라이언트 값만 믿고 우회할 수 있는 경우
+- delete-account 같은 파괴적 기능이 본인 확인 없이 실행될 수 있는 경우
+
+**비밀값 노출:**
+- SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC/CLAUDE API 키, 카카오 client secret, 기타 비밀 토큰이 프론트 코드(js/, index.html, preview/)나 저장소에 하드코딩된 경우
+- Edge Function 응답이나 에러 메시지·로그에 비밀값, 다른 회원 데이터, 원본 프롬프트가 섞여 나가는 경우
+
+**민감정보(건강정보) 처리:**
+- 생리·증상·메모 원문이 console.log, 에러 리포트, URL 쿼리스트링, 공유 링크, 외부 분석 도구로 새어 나가는 경우
+- 한 회원의 기록·메모리(user_memory)·채팅이 다른 회원의 AI 프롬프트나 응답에 섞일 수 있는 경우
+- 탈퇴 시 남아야 할 이유가 없는 회원 데이터가 지워지지 않는 경우
+
+**프론트(XSS 등):**
+- 사용자 입력(메모, 채팅)이나 AI 응답을 innerHTML/insertAdjacentHTML/document.write로 이스케이프 없이 넣는 경우
+- 새 외부 스크립트(CDN)를 무결성(integrity) 확인 없이 추가하는 경우
+- 서비스 워커(sw.js)가 인증이 필요한 API 응답이나 민감정보를 캐시하는 경우
+- OAuth 리다이렉트 주소를 사용자 입력으로 열어두는 오픈 리다이렉트
+
+**프롬프트 주입:**
+- 사용자 메모·채팅을 시스템 지시로 취급하게 만들어 다른 회원 데이터나 비밀값을 꺼낼 수 있는 구조
