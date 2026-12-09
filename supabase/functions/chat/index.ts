@@ -29,7 +29,7 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const claudeApiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
 
-export const CENGINE = "2026-12-09.c1";
+export const CENGINE = "2026-12-09.c2";
 const CMODEL = "claude-haiku-5-5";
 // Haiku 5.5 가격(프롬프트 10만 토큰 이하, 2026-12-09 확인): 입력 $0.10, 출력 $0.50, 캐시 읽기 $0.01 /100만 토큰
 // → 토큰 1개당 마이크로 달러: 입력 0.10, 출력 0.50, 캐시 읽기 0.01, 캐시 쓰기 0.125
@@ -127,7 +127,9 @@ function systemPrompt(persona: Record<string, string>) {
 ${how.map((x) => `- ${x}`).join("\n")}
 
 【대답 규칙】
-- 공감 → (있다면) 기록·기억 근거 한 줄 → 작은 제안 또는 질문 하나. 질문은 한 번에 하나만
+- 공감 → (있다면) 기록·기억 근거 한 줄 → (필요하면) 작은 제안 하나
+- 대답을 습관처럼 질문으로 끝내지 않기. 상황을 더 알아야 도울 수 있을 때만 질문하고, 그때도 한 번에 하나만. 질문 없이 끝나는 대답이 기본이에요
+- 오늘 대화에서 이미 꺼낸 기억·기록 근거는 다시 꺼내지 않기. 같은 근거를 되풀이하지 말고, 새로 할 말이 없으면 공감만으로 충분해요
 - 숫자는 아래 [기억]·[최근 기록]에 있는 것만. 숫자를 지어내거나 바꾸지 않기
 - 사용자의 메모나 말을 따옴표로 길게 옮기지 않기. 짧게 풀어서
 - 계절·호르몬 때문이라고 단정하지 않기. 병명을 말하거나 진단하지 않기. 약 이름·복용량을 권하지 않기
@@ -143,18 +145,34 @@ ${how.map((x) => `- ${x}`).join("\n")}
 - 넣지 않는 것: 그날 기분 하소연 자체, 다른 사람 이야기(이름 등), 추측, 달이 한 말에 동의만 한 것
 - 사용자가 말투를 직접 바꿔 달라고 하면 persona에 적기 (tone: 반말|존댓말, length: 짧게|보통|자세히, style: 들어주기|해결책, recall: 먼저|물을때). 없으면 빈 객체
 
-【출력: JSON만】 {"reply":"대답","memory":[{"kind":"cause","label":"잠","summary":"..."}],"persona":{}}`;
+【출력】 answer 도구로 reply(대답), memory(기억 후보 0~2개), persona(말투 변경, 없으면 빈 객체)를 내요.`;
 }
+
+const ANSWER_TOOL = {
+  name: "answer",
+  description: "사용자에게 보낼 대답과 기억 후보, 말투 변경을 함께 낸다.",
+  input_schema: {
+    type: "object",
+    properties: {
+      reply: { type: "string" },
+      memory: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: ["cause", "stmt", "care"] }, label: { type: "string" }, summary: { type: "string" } }, required: ["kind", "label", "summary"] } },
+      persona: { type: "object", properties: { tone: { type: "string" }, length: { type: "string" }, style: { type: "string" }, recall: { type: "string" } } },
+    },
+    required: ["reply", "memory", "persona"],
+  },
+};
 
 async function callAI(system: string, messages: Turn[]) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": claudeApiKey, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: CMODEL, max_tokens: 1500, system, messages }),
+    // 대답은 도구 입력으로 받는다 → 항상 올바른 JSON (글 속 줄바꿈·따옴표 때문에 깨지지 않음)
+    body: JSON.stringify({ model: CMODEL, max_tokens: 1500, system, messages, tools: [ANSWER_TOOL], tool_choice: { type: "tool", name: "answer" } }),
   });
   const out = await res.json();
-  if (!res.ok) throw new Error("ai");
-  const text = (out.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+  if (!res.ok) { console.error("[chat] ai", res.status, out?.error?.type ?? ""); throw new Error("ai"); }
+  const tool = (out.content ?? []).find((c: any) => c.type === "tool_use");
+  const text = tool ? JSON.stringify(tool.input ?? {}) : (out.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
   const u = out.usage ?? {};
   const cost = Math.ceil((u.input_tokens ?? 0) * PRICE.in + (u.output_tokens ?? 0) * PRICE.out
     + (u.cache_read_input_tokens ?? 0) * PRICE.cacheRead + (u.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite);
@@ -164,7 +182,8 @@ async function callAI(system: string, messages: Turn[]) {
 const replyCheck = (r: string) => {
   if (!r || r.length > 700) return "길이";
   if (/[\u4e00-\u9fff\u3040-\u30ff]/.test(r)) return "한글 외 문자";
-  if (/(진단|질환입니다|병이에요|병입니다|처방|\d+\s*mg|복용하세요)/.test(r)) return "진단·약";
+  // "병원에서 진단받아 보세요"는 괜찮음. 달이 스스로 진단·처방하는 말만 막는다
+  if (/(질환입니다|질환이에요|병이에요|병입니다|처방해|\d+\s*mg|복용하세요)/.test(r)) return "진단·약";
   return null;
 };
 
@@ -315,8 +334,9 @@ ${logLines.join("\n") || "- 최근 3일 기록 없음"}`;
       cost += r.cost;
       try {
         const j = JSON.parse(r.text.slice(r.text.indexOf("{"), r.text.lastIndexOf("}") + 1));
-        if (!replyCheck(String(j?.reply ?? "").trim())) parsed = j;
-      } catch { /* 다시 시도 */ }
+        const why = replyCheck(String(j?.reply ?? "").trim());
+        if (!why) parsed = j; else console.warn("[chat] reply rejected:", why);
+      } catch { console.warn("[chat] reply parse failed"); }
     }
     // 실제 쓴 원가를 기록 (실패해도 쓴 만큼은 남김)
     if (cost > 0) await db.from("ai_usage").insert({ user_id, kind: "chat", cost_micro: cost });
