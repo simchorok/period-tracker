@@ -30,6 +30,10 @@ as $$
 declare uid uuid := auth.uid();
 begin
   if uid is null then raise exception 'unauthorized'; end if;
+  -- 실제 브라우저 푸시 서버 주소만 받는다(구글·애플·모질라·마이크로소프트)
+  if p_endpoint !~ '^https://(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)/' then
+    raise exception 'invalid endpoint';
+  end if;
   delete from public.push_subscriptions where endpoint = p_endpoint and user_id <> uid;
   insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, platform)
   values (uid, p_endpoint, p_p256dh, p_auth, p_platform)
