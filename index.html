@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261206b">
+<link rel="stylesheet" href="styles/main.css?v=20261209a">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -182,6 +182,16 @@
           </div>
         </div>
 
+        <!-- 오늘의 질문: 첫 화면 맨 위(리포트 띠보다 위)에 두어 질문이 온 걸 바로 알게 한다 -->
+        <div class="h-qtop" id="question-banner">
+          <button class="h-qtop-open" onclick="openQuestionModal()">
+            <span class="h-qtop-ic" aria-hidden="true"><i></i></span>
+            <span class="h-report-tx"><span class="h-report-k">오늘의 질문</span><span class="h-report-t" id="question-sub">달이 하루를 궁금해해요</span></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+          </button>
+          <button class="h-qtop-x" onclick="dismissQuestionBanner()" aria-label="오늘의 질문 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+        </div>
+
         <button class="h-report" id="home-report" onclick="openReport()" hidden>
           <span class="h-report-ic" aria-hidden="true"><i></i></span>
           <span class="h-report-tx"><span class="h-report-k">월간 사이클 리포트</span><span class="h-report-t" id="home-report-title">사이클 리포트가 도착했어요</span></span>
@@ -224,10 +234,6 @@
         </div>
 
         <div class="h-q-row">
-          <div class="q-hint" id="question-banner">
-            <button class="q-open" onclick="openQuestionModal()"><span class="q-hint-dot" aria-hidden="true"></span><span>오늘의 질문</span><span id="question-sub" hidden></span></button>
-            <button class="q-x" onclick="dismissQuestionBanner()" aria-label="오늘의 질문 닫기">✕</button>
-          </div>
           <button class="h-share" id="home-share" onclick="shareTodayStatus()" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg><span>오늘 상태 공유</span></button>
         </div>
       </section>
@@ -619,11 +625,11 @@
       <button class="icon-close q-close" onclick="closeQuestionModal()" aria-label="닫기">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
-      <div id="question-loading">
-        <div class="q-orb">
-          <img class="orb-img" src="assets/airy-orb.webp?v=20261202a" alt="" width="760" height="837" decoding="async">
+      <div id="question-loading" role="status" aria-live="polite">
+        <div class="q-moon" aria-hidden="true">
+          <img src="assets/moon.webp?v=20261209a" alt="" width="720" height="720" decoding="async">
         </div>
-        <div class="q-loading-text">잠시, 오늘의 감정을 살펴보고 있어요</div>
+        <div class="q-loading-text">달이 오늘의 질문을 고르는 중이에요<span class="q-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
       </div>
       <div id="question-content" style="display:none;">
         <div class="q-kicker">오늘의 질문</div>
@@ -751,7 +757,7 @@
 <script defer src="js/config.js?v=20261205"></script>
 <script defer src="js/auth.js?v=20261202a"></script>
 <script defer src="js/records.js?v=20261208a"></script>
-<script defer src="js/questions.js?v=20261208a"></script>
+<script defer src="js/questions.js?v=20261209a"></script>
 <script defer src="js/theme.js?v=20261129c"></script>
 <script defer src="js/ui.js?v=20261129c"></script>
 <script defer src="js/report.js?v=20261206b"></script>
