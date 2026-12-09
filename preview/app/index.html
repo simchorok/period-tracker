@@ -9,6 +9,20 @@
 <title>달의 기록</title>
 <meta name="description" content="달마다 달라지는 몸과 마음의 리듬을 기록하는 앱, 달의 기록">
 <link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="달의 기록">
+<meta property="og:title" content="달의 기록">
+<meta property="og:description" content="달마다 달라지는 몸과 마음의 리듬을 기록해요. 오늘의 계절과 상태를 함께 나눠보세요 🌙">
+<meta property="og:image" content="https://simchorok.github.io/period-tracker/og-image.png?v=20261205">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:url" content="https://simchorok.github.io/period-tracker/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="달의 기록">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="달의 기록">
+<meta name="twitter:description" content="달마다 달라지는 몸과 마음의 리듬을 기록해요. 오늘의 계절과 상태를 함께 나눠보세요 🌙">
+<meta name="twitter:image" content="https://simchorok.github.io/period-tracker/og-image.png?v=20261205">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261205">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png?v=20261205">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -26,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261129d">
+<link rel="stylesheet" href="styles/main.css?v=20261209a">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -168,6 +182,16 @@
           </div>
         </div>
 
+        <!-- 오늘의 질문: 첫 화면 맨 위(리포트 띠보다 위)에 두어 질문이 온 걸 바로 알게 한다 -->
+        <div class="h-qtop" id="question-banner">
+          <button class="h-qtop-open" onclick="openQuestionModal()">
+            <span class="h-qtop-ic" aria-hidden="true"><i></i></span>
+            <span class="h-report-tx"><span class="h-report-k">오늘의 질문</span><span class="h-report-t" id="question-sub">달이 하루를 궁금해해요</span></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+          </button>
+          <button class="h-qtop-x" onclick="dismissQuestionBanner()" aria-label="오늘의 질문 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+        </div>
+
         <button class="h-report" id="home-report" onclick="openReport()" hidden>
           <span class="h-report-ic" aria-hidden="true"><i></i></span>
           <span class="h-report-tx"><span class="h-report-k">월간 사이클 리포트</span><span class="h-report-t" id="home-report-title">사이클 리포트가 도착했어요</span></span>
@@ -175,7 +199,7 @@
         </button>
 
         <div class="h-hero">
-          <img class="h-shape" id="hero-shape" src="assets/season/light-none.webp?v=20261202c" alt="" decoding="async">
+          <img class="h-shape" id="hero-shape" src="assets/season/light-none.webp?v=20261202a" alt="" decoding="async">
           <div class="h-text">
             <div class="h-date" id="hero-date"></div>
             <h1 class="h-season" id="hero-title">기록을<br>시작해보세요</h1>
@@ -192,7 +216,7 @@
         </button>
 
         <div class="h-insight" id="insight-card" hidden>
-          <div class="h-ins-k"><span class="h-ins-orb" aria-hidden="true"></span>오늘의 인사이트</div>
+          <div class="h-ins-k"><span class="h-ins-orb" aria-hidden="true"></span>오늘의 예보</div>
           <div id="insight-body"></div>
         </div>
 
@@ -210,10 +234,6 @@
         </div>
 
         <div class="h-q-row">
-          <div class="q-hint" id="question-banner">
-            <button class="q-open" onclick="openQuestionModal()"><span class="q-hint-dot" aria-hidden="true"></span><span>오늘의 질문</span><span id="question-sub" hidden></span></button>
-            <button class="q-x" onclick="dismissQuestionBanner()" aria-label="오늘의 질문 닫기">✕</button>
-          </div>
           <button class="h-share" id="home-share" onclick="shareTodayStatus()" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg><span>오늘 상태 공유</span></button>
         </div>
       </section>
@@ -352,23 +372,23 @@
     <div class="ob-top"><span></span><span class="ob-brand">달의 기록</span><button class="ob-skip" onclick="closeOnboarding()">건너뛰기</button></div>
       <section class="ob-slide on" data-ob="0">
         <h2 class="ob-title">환영해요</h2><p class="ob-sub">기록할수록 나를 더 잘 아는 AI</p>
-        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-none.webp?v=20261202c" alt="" decoding="async"></div>
+        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-none.webp?v=20261202a" alt="" decoding="async"></div>
       </section>
       <section class="ob-slide" data-ob="1">
         <h2 class="ob-title">매달 AI가<br>내 사이클을 분석해요</h2>
-        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-none.webp?v=20261202c" alt="" decoding="async"><div class="ob-card ob-report"><div class="ob-rk"><span></span>AI 분석</div><div class="ob-ring"><b>28<small>일</small></b></div><i></i><i></i><i></i></div></div>
+        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-none.webp?v=20261202a" alt="" decoding="async"><div class="ob-card ob-report"><div class="ob-rk"><span></span>AI 분석</div><div class="ob-ring"><b>28<small>일</small></b></div><i></i><i></i><i></i></div></div>
       </section>
       <section class="ob-slide" data-ob="2">
         <h2 class="ob-title">기록할수록<br>분석이 깊어져요</h2><p class="ob-sub">하루 10초면 충분해요</p>
-        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-spring.webp?v=20261202c" alt="" decoding="async"><div class="ob-bars"><div class="ob-bar"><b>28%</b><span style="height:56px" class="ob-bar-a"></span><em>가끔</em></div><div class="ob-bar"><b>62%</b><span style="height:124px" class="ob-bar-b"></span><em>주 3회</em></div><div class="ob-bar"><b>95%</b><span style="height:190px" class="ob-bar-c"></span><em>매일</em></div></div></div>
+        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-spring.webp?v=20261202a" alt="" decoding="async"><div class="ob-bars"><div class="ob-bar"><b>28%</b><span style="height:56px" class="ob-bar-a"></span><em>가끔</em></div><div class="ob-bar"><b>62%</b><span style="height:124px" class="ob-bar-b"></span><em>주 3회</em></div><div class="ob-bar"><b>95%</b><span style="height:190px" class="ob-bar-c"></span><em>매일</em></div></div></div>
       </section>
       <section class="ob-slide" data-ob="3">
         <h2 class="ob-title">과거 기록도<br>큰 도움이 돼요</h2><p class="ob-sub">기억나는 것만 입력해도 괜찮아요</p>
-        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-winter.webp?v=20261202c" alt="" decoding="async"><div class="ob-dots"><div class="ob-dot ob-dot-a"><span></span><em>1개월</em></div><div class="ob-dot ob-dot-b"><span></span><em>3개월</em></div><div class="ob-dot ob-dot-c"><span></span><em>6개월</em></div></div></div>
+        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-winter.webp?v=20261202a" alt="" decoding="async"><div class="ob-dots"><div class="ob-dot ob-dot-a"><span></span><em>1개월</em></div><div class="ob-dot ob-dot-b"><span></span><em>3개월</em></div><div class="ob-dot ob-dot-c"><span></span><em>6개월</em></div></div></div>
       </section>
       <section class="ob-slide" data-ob="4">
         <h2 class="ob-title">지금 바로<br>시작해볼까요?</h2>
-        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-summer.webp?v=20261202c" alt="" decoding="async"><div class="ob-card ob-home"><div class="ob-hs">봄</div><div class="ob-hn">다음 생리까지 <b>20일</b></div><div class="ob-hl"><i></i><i></i><i></i><i></i><u></u></div><div class="ob-hc"><span></span>오늘 기록하기<em></em></div></div></div>
+        <div class="ob-visual"><img class="ob-shape" src="assets/season/light-summer.webp?v=20261202a" alt="" decoding="async"><div class="ob-card ob-home"><div class="ob-hs">봄</div><div class="ob-hn">다음 생리까지 <b>20일</b></div><div class="ob-hl"><i></i><i></i><i></i><i></i><u></u></div><div class="ob-hc"><span></span>오늘 기록하기<em></em></div></div></div>
       </section>
     <div class="ob-bottom">
       <div class="ob-dots-ind"><i class="on"></i><i></i><i></i><i></i><i></i></div>
@@ -605,11 +625,11 @@
       <button class="icon-close q-close" onclick="closeQuestionModal()" aria-label="닫기">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
-      <div id="question-loading">
-        <div class="q-orb">
-          <img class="orb-img" src="assets/airy-orb.webp?v=20261202c" alt="" width="760" height="837" decoding="async">
+      <div id="question-loading" role="status" aria-live="polite">
+        <div class="q-moon" aria-hidden="true">
+          <img src="assets/moon.webp?v=20261209a" alt="" width="720" height="720" decoding="async">
         </div>
-        <div class="q-loading-text">잠시, 오늘의 감정을 살펴보고 있어요</div>
+        <div class="q-loading-text">달이 오늘의 질문을 고르는 중이에요<span class="q-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
       </div>
       <div id="question-content" style="display:none;">
         <div class="q-kicker">오늘의 질문</div>
@@ -735,14 +755,14 @@
 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="js/config.js?v=20261205"></script>
-<script defer src="js/auth.js?v=20261202c"></script>
-<script defer src="js/records.js?v=20261202c"></script>
-<script defer src="js/questions.js?v=20261202c"></script>
+<script defer src="js/auth.js?v=20261202a"></script>
+<script defer src="js/records.js?v=20261208a"></script>
+<script defer src="js/questions.js?v=20261209a"></script>
 <script defer src="js/theme.js?v=20261129c"></script>
 <script defer src="js/ui.js?v=20261129c"></script>
-<script defer src="js/report.js?v=20261202c"></script>
-<script defer src="js/share.js?v=20261202c"></script>
-<script defer src="js/app.js?v=20261202c"></script>
+<script defer src="js/report.js?v=20261206b"></script>
+<script defer src="js/share.js?v=20261202a"></script>
+<script defer src="js/app.js?v=20261202a"></script>
 <div class="share-view" id="share-view" hidden></div>
 </body>
 </html>

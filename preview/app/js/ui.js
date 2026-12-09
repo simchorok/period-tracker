@@ -44,10 +44,12 @@ const CYCLE_PHASES = {
   }
 };
 
-function getCyclePhase(dayOfCycle, cycleLength) {
-  const winterEnd = 6;
-  const springEnd = Math.round(cycleLength * 0.48);
-  const summerEnd = Math.round(cycleLength * 0.63);
+// 계절 나누기: 서버(리포트·질문·예보 엔진)와 같은 기준
+// 겨울 = 생리 기간(pd일), 봄 = ~주기의 40%+1일, 여름 = ~55%+1일, 가을 = 나머지
+function getCyclePhase(dayOfCycle, cycleLength, periodDays) {
+  const winterEnd = Math.max(1, periodDays || DEFAULT_DURATION);
+  const springEnd = Math.round(cycleLength * 0.4) + 1;
+  const summerEnd = Math.round(cycleLength * 0.55) + 1;
   if (dayOfCycle <= winterEnd) return 'winter';
   if (dayOfCycle <= springEnd) return 'spring';
   if (dayOfCycle <= summerEnd) return 'summer';
@@ -78,16 +80,41 @@ function _orbitArc(r, d1, d2, N) {
   return `M${s[0].toFixed(2)},${s[1].toFixed(2)} A${r},${r} 0 ${large} 1 ${e[0].toFixed(2)},${e[1].toFixed(2)}`;
 }
 
-function seasonBounds(cycle) {
-  const w = Math.min(6, cycle);
-  const sp = Math.max(w, Math.round(cycle * 0.48));
-  const su = Math.max(sp, Math.round(cycle * 0.63));
+function seasonBounds(cycle, periodDays) {
+  const w = Math.min(Math.max(1, periodDays || DEFAULT_DURATION), cycle);
+  const sp = Math.max(w, Math.round(cycle * 0.4) + 1);
+  const su = Math.max(sp, Math.round(cycle * 0.55) + 1);
   return [
     { key: 'winter', from: 1, to: w },
     { key: 'spring', from: w + 1, to: sp },
     { key: 'summer', from: sp + 1, to: su },
     { key: 'autumn', from: su + 1, to: cycle }
   ].filter(s => s.to >= s.from);
+}
+
+// 서버와 같은 주기 길이: 최근 7번의 생리 사이 간격 중 18~45일만 평균 (없으면 28일)
+function serverCycleLen(records) {
+  const s = [...(records || [])].filter(r => r && r.start).sort((a, b) => a.start > b.start ? 1 : -1);
+  const lens = [];
+  for (let k = Math.max(0, s.length - 7); k < s.length - 1; k++) {
+    const l = dateDiff(s[k + 1].start, s[k].start);
+    if (l >= 18 && l <= 45) lens.push(l);
+  }
+  return lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : 28;
+}
+
+// 날짜가 속한 사이클·계절 (서버 엔진과 같은 계산). 기록 이전이면 null, 그 사이클 길이를 넘기면 over: true
+function seasonInfoAt(records, ds) {
+  const s = [...(records || [])].filter(r => r && r.start).sort((a, b) => a.start > b.start ? 1 : -1);
+  let i = -1;
+  for (let k = 0; k < s.length; k++) if (s[k].start <= ds) i = k;
+  if (i < 0) return null;
+  const avg = serverCycleLen(s);
+  const real = i + 1 < s.length ? dateDiff(s[i + 1].start, s[i].start) : null;
+  const len = real !== null && real >= 18 && real <= 45 ? real : avg;
+  const pd = s[i].end ? dateDiff(s[i].end, s[i].start) + 1 : DEFAULT_DURATION;
+  const day = dateDiff(ds, s[i].start) + 1;
+  return { day, len, pd, over: day > len, key: getCyclePhase(Math.min(day, len), len, pd) };
 }
 
 const MOON_SHADE = {
@@ -168,9 +195,12 @@ async function updateStatus() {
   } else {
     const sorted = [...records].sort((a, b) => a.start > b.start ? 1 : -1);
     const last = sorted[sorted.length - 1];
-    const cycle = calcAvgCycle(records);
+    // 계절·주기 길이는 서버(리포트·질문·예보)와 같은 계산
+    const info = seasonInfoAt(records, todayStr);
+    const cycle = info ? info.len : serverCycleLen(records);
+    const pd = info ? info.pd : DEFAULT_DURATION;
     const dayOfCycle = Math.max(1, dateDiff(todayStr, last.start) + 1);
-    const phaseKey = getCyclePhase(Math.min(dayOfCycle, cycle), cycle);
+    const phaseKey = getCyclePhase(Math.min(dayOfCycle, cycle), cycle, pd);
     const phase = CYCLE_PHASES[phaseKey];
     const pred = getNextPredictions(records);
     const diff = pred ? dateDiff(pred.nextStart, todayStr) : null;
@@ -184,13 +214,13 @@ async function updateStatus() {
       if (diff === null) nextEl.textContent = '';
       else if (diff > 0) {
         const [, nm, nd] = pred.nextStart.split('-');
-        nextEl.innerHTML = `<span class="h-next-k">다음 생리</span><span class="h-next-d">${parseInt(nm, 10)}월 ${parseInt(nd, 10)}일</span><span class="h-next-left">D-${diff}</span>`;
+        nextEl.innerHTML = `<span class="h-next-k">다음 생리</span><span class="h-next-d">${parseInt(nm, 10)}월 ${parseInt(nd, 10)}일</span><span class="h-next-left">${diff}일 남았어요</span>`;
       }
       else if (diff === 0) nextEl.textContent = '오늘이 예상 시작일이에요';
       else nextEl.textContent = `예정일에서 ${Math.abs(diff)}일 지났어요`;
     }
     if (typeof setSeason === 'function') setSeason(phaseKey);
-    if (typeof renderCycleProgress === 'function') renderCycleProgress(dayOfCycle, cycle);
+    if (typeof renderCycleProgress === 'function') renderCycleProgress(dayOfCycle, cycle, pd);
 
     if (hintEl) {
       if (inPeriod) hintEl.textContent = `생리 ${dayOfCycle}일째예요`;
