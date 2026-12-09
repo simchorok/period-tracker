@@ -48,7 +48,19 @@ async function _chatCall(body) {
   return data;
 }
 
+// 하단 대화 탭의 '새로 생김' 점: 이 기기에서 한 번 들어가 보면 사라짐
+function chatNewDot() {
+  const d = document.getElementById('chat-new-dot');
+  if (!d) return;
+  let seen = false;
+  try { seen = localStorage.getItem('chat_seen') === '1'; } catch (_) {}
+  d.hidden = seen;
+}
+document.addEventListener('DOMContentLoaded', chatNewDot);
+
 function renderChat() {
+  try { localStorage.setItem('chat_seen', '1'); } catch (_) {}
+  chatNewDot();
   const uid = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
   if (!uid) return;
   const day = getTodayStr();
@@ -65,9 +77,20 @@ function renderChat() {
       _chatSave(); _chatPaint();
     }).catch(e => {
       _chat.loaded = false;
-      if (e.info && e.info.code === 'consent') _chatNotice('개인정보 처리 동의 후 이야기할 수 있어요.');
+      if (e.info && e.info.code === 'consent') _chatNeedConsent();
     });
   }
+}
+
+// 필수 동의 5개 중 하나라도 없으면 동의 화면을 다시 띄움. 모두 동의하면 대화 상태를 다시 불러옴
+function _chatNeedConsent() {
+  if (typeof currentUser === 'undefined' || !currentUser || typeof _openConsent !== 'function') {
+    _chatNotice('개인정보 처리 동의 후 이야기할 수 있어요.');
+    return;
+  }
+  _openConsent(currentUser).then(ok => {
+    if (ok) { _chat.loaded = false; renderChat(); }
+  });
 }
 
 function _chatNotice(t) {
@@ -184,7 +207,8 @@ async function chatSend() {
       // 보내지 못한 말은 입력창으로 되돌림
       const last = _chat.msgs[_chat.msgs.length - 1];
       if (last && last.role === 'user' && last.content === text) { _chat.msgs.pop(); ta.value = text; }
-      _chatNotice(e.info && e.info.code === 'consent' ? '개인정보 처리 동의 후 이야기할 수 있어요.' : e.message);
+      if (e.info && e.info.code === 'consent') _chatNeedConsent();
+      else _chatNotice(e.message);
     }
   } finally {
     _chat.sending = false; _chatSave(); _chatPaint();

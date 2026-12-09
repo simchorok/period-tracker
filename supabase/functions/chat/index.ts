@@ -39,6 +39,8 @@ const DAILY_KRW = 30;               // 운영자 확정 12/9: 한 명당 하루 
 const DAILY_MICRO = Math.round((DAILY_KRW / KRW_PER_USD) * 1_000_000); // ≈ 20,690 마이크로 달러
 const MAX_MSG = 2000;               // 사용자 메시지 최대 글자 (운영자 확정)
 const MAX_TURNS = 20;               // 최근 주고받기 20개(사용자 10 + 달 10)까지만 AI에 넘김
+const CONSENT_VERSION = "2026-12";
+const CONSENT_KINDS = ["terms", "privacy", "sensitive", "overseas", "age14"];
 const SERVICE_DAILY_MICRO = 3_000_000; // 서비스 전체 하루 $3 넘으면 그날 채팅 잠시 닫기
 
 const PERSONA: Record<string, string[]> = {
@@ -186,8 +188,9 @@ Deno.serve(async (req) => {
     if (authData.user.id !== user_id) return errorRes("본인 기록만 이용할 수 있어요.", 403);
 
     // 민감정보·국외 이전 동의가 있어야 AI 대화 가능 (기획서 H)
-    const { data: cons } = await db.from("user_consents").select("kind").eq("user_id", user_id).in("kind", ["sensitive", "overseas"]);
-    if (new Set((cons ?? []).map((c: any) => c.kind)).size < 2) return errorRes("먼저 개인정보 처리 동의가 필요해요.", 403, { code: "consent" });
+    // 필수 5개(약관·수집이용·민감정보·국외이전·만14세)를 현재 버전으로 모두 받아야 함 (consume_ai_quota와 같은 규칙)
+    const { data: cons } = await db.from("user_consents").select("kind").eq("user_id", user_id).eq("version", CONSENT_VERSION).in("kind", CONSENT_KINDS);
+    if (new Set((cons ?? []).map((c: any) => c.kind)).size < CONSENT_KINDS.length) return errorRes("먼저 개인정보 처리 동의가 필요해요.", 403, { code: "consent" });
 
     const since = kstDayStart();
     const usedToday = async () => {
