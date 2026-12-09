@@ -42,6 +42,7 @@ async function signInWithKakao() {
 }
 
 async function signOut() {
+  if (typeof pushOnSignOut === 'function') await pushOnSignOut();
   await sb.auth.signOut();
   currentUser = null;
   showLoginScreen();
@@ -117,6 +118,7 @@ async function showApp(user) {
     await loadNickname();
     if (typeof renderNavAvatar === 'function') renderNavAvatar();
     if (document.getElementById('tab-mypage').classList.contains('active')) renderMypage();
+    if (typeof pushInit === 'function') pushInit().catch((e) => console.warn('[push] 초기화 실패:', e && e.message));
   } catch (e) {
     console.warn('[auth] 데이터 로드 실패:', e && e.message);
     try { updateStatus(); } catch (_) {}
