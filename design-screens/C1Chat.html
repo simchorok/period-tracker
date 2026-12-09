@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>달과 이야기 시안</title>
+<meta name="claude:search" content="달의 기록 앱에 새로 들어갈 AI 채팅 탭의 화면 시안. 휴대폰 화면 다섯 장을 옆으로 넘겨 보며 첫 말투 설정, 대화 중, 대화량이 거의 찬 상태, 오늘 한도가 꽉 찬 상태, 다크 모드를 비교한다. 상단에 오늘 대화량 막대, 하단에 다섯 칸 탭바가 있다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE 앱과 같은 다정하고 차분한 톤 · IDEA 실제 앱 화면 그대로의 목업
+   PICTURE 휴대폰 다섯 장 · COLOUR 앱 기본 라이트 토큰(분홍·라벤더 안개) + 다크 1장
+   TYPE Pretendard + 제목만 Gowun Batang · LAYOUT 가로 스크롤 갤러리 */
+:root{--page:#EDE9F3;--pink:#C9578F}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:#2A2540;font:15px/1.55 'Pretendard',-apple-system,sans-serif;overflow-x:clip;word-break:keep-all}
+header{padding:28px max(5vw,16px) 6px;max-width:1240px}
+h1{font:400 28px/1.2 'Gowun Batang',serif;margin:0 0 6px;color:#2A2540}
+header p{margin:0;color:#5E5874;max-width:66ch}
+.nav{display:flex;gap:8px;padding:14px max(5vw,16px) 0}
+.nav button{height:44px;padding:0 16px;border-radius:999px;border:1px solid #fff;background:rgba(255,255,255,.8);font:inherit;color:#2A2540;cursor:pointer}
+.nav button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.rail{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px max(5vw,16px) 34px}
+.item{flex:0 0 auto;scroll-snap-align:center;width:375px}
+.cap{margin:0 0 10px;min-height:66px;font-size:14px;color:#5E5874}
+.cap b{display:block;color:#2A2540;font-size:15.5px;font-weight:600}
+
+/* ── 휴대폰 = 앱 토큰 ── */
+.ph{--bg:#F6F3FA;--t1:#2A2540;--t2:#5E5874;--t3:#8A84A0;--t4:#A9A3BC;--surf:rgba(255,255,255,.85);--surf-line:#fff;--surf-shadow:0 10px 30px rgba(130,110,180,.16);--strong:#2A2540;--on-strong:#fff;--b1:#FBE0EC;--b2:#FFEFF5;--b3:#F1E4FA;--b4:#FFE9F0;--accent:#C9578F;--fill-a:#F6B8D2;--fill-b:#D9C8FF;--orb:radial-gradient(circle at 35% 30%,#fff,#FFE6F0 30%,#F8BCD5 62%,#D9C8FF 95%);--serif:'Gowun Batang',serif;--solid:rgba(255,255,255,.94);
+  position:relative;width:375px;height:780px;border-radius:44px;overflow:hidden;color:var(--t1);
+  background:radial-gradient(70% 45% at 8% 4%,var(--b1),transparent 70%),radial-gradient(70% 40% at 100% 48%,var(--b2),transparent 70%),radial-gradient(70% 40% at 0% 82%,var(--b3),transparent 70%),radial-gradient(60% 35% at 100% 100%,var(--b4),transparent 70%),var(--bg);
+  box-shadow:0 30px 60px -30px rgba(60,40,110,.45),0 0 0 8px #fff}
+.ph.dark{--bg:#110A0F;--t1:#F2EEF6;--t2:#CFC8DC;--t3:#9C95AD;--t4:#7E7790;--surf:rgba(255,255,255,.08);--surf-line:rgba(255,255,255,.14);--surf-shadow:0 12px 30px rgba(0,0,0,.35);--strong:rgba(255,255,255,.92);--on-strong:#16121F;--b1:#5A2238;--accent:#FFC2DA;--fill-a:#FF7EB6;--fill-b:#FFC2DA;--orb:radial-gradient(circle at 35% 30%,#fff,#FFC2DA 40%,#FF7EB6 90%);--solid:#1A1622;
+  background:radial-gradient(80% 45% at 0% 70%,rgba(90,34,56,.6),transparent 70%),var(--bg);box-shadow:0 30px 60px -30px rgba(0,0,0,.6),0 0 0 8px #2b2533}
+.status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;font-weight:600}
+.bar{position:relative;display:flex;align-items:center;justify-content:center;height:44px;padding:0 20px}
+.ttl{font:400 20px var(--serif);letter-spacing:-.01em}
+.ib{position:absolute;right:20px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surf);border:1px solid var(--surf-line);box-shadow:var(--surf-shadow);color:var(--t1)}
+.ib svg{width:18px;height:18px}
+
+/* 오늘 대화량 막대 */
+.meter{margin:10px 20px 0;padding:12px 14px 13px;border-radius:20px;background:var(--surf);border:1px solid var(--surf-line);box-shadow:var(--surf-shadow)}
+.mh{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--t3)}
+.mh b{font-weight:600;color:var(--t1)}
+.track{position:relative;margin-top:9px;height:8px;border-radius:99px;background:color-mix(in srgb,var(--t4) 22%,transparent)}
+.fill{position:absolute;inset:0 auto 0 0;border-radius:99px;background:linear-gradient(90deg,var(--fill-a),var(--fill-b))}
+.fill::after{content:'';position:absolute;right:-3px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--orb);box-shadow:0 0 0 3px var(--solid),0 4px 10px rgba(150,110,200,.35)}
+.meter.warn .fill{background:linear-gradient(90deg,var(--fill-b),var(--accent))}
+.meter.warn .mh span:last-child{color:var(--accent)}
+.meter.full{background:linear-gradient(var(--solid),var(--solid)) padding-box,linear-gradient(120deg,#C9B3FF,#F2A9C4 50%,#FFC9A0) border-box;border:1.5px solid transparent}
+.meter.full .track{height:10px;background:none}
+.meter.full .fill{background:linear-gradient(90deg,#C9B3FF,#F2A9C4 55%,#FFC9A0)}
+.meter.full .fill::after{display:none}
+.moon{position:absolute;right:-2px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:var(--solid);display:grid;place-items:center;color:var(--accent)}
+.moon svg{width:15px;height:15px}
+
+/* 대화 */
+.chat{position:absolute;left:0;right:0;top:186px;bottom:154px;overflow:hidden;padding:4px 20px;display:flex;flex-direction:column;gap:10px;justify-content:flex-end;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 28px);mask-image:linear-gradient(180deg,transparent 0,#000 28px)}
+.day{align-self:center;font-size:11.5px;color:var(--t3);margin-bottom:2px}
+.m{max-width:80%;padding:11px 14px;font-size:14.5px;line-height:1.6;border-radius:20px}
+.ai{display:flex;gap:8px;align-items:flex-end}
+.av{width:28px;height:28px;flex:0 0 auto;border-radius:50%;background:var(--orb);box-shadow:0 4px 10px rgba(150,110,200,.3)}
+.ai .m{background:var(--surf);border:1px solid var(--surf-line);box-shadow:var(--surf-shadow);border-bottom-left-radius:6px;max-width:calc(80% + 10px)}
+.me{align-self:flex-end;background:var(--strong);color:var(--on-strong);border-bottom-right-radius:6px}
+.mem{margin:-2px 0 0 36px;font-size:11.5px;color:var(--t3);display:flex;align-items:center;gap:5px}
+.mem i{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.7}
+.typing{display:flex;gap:4px;padding:14px 16px}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--t4)}
+
+/* 입력 */
+.in{position:absolute;left:16px;right:16px;bottom:88px;display:flex;align-items:flex-end;gap:8px}
+.box{flex:1;min-height:50px;padding:9px 14px 8px 18px;border-radius:26px;background:var(--solid);border:1px solid var(--surf-line);box-shadow:var(--surf-shadow)}
+.box p{margin:0;font-size:15px;color:var(--t4)}
+.box small{display:block;text-align:right;font-size:11px;color:var(--t4);margin-top:-2px}
+.send{width:50px;height:50px;flex:0 0 auto;border-radius:50%;border:0;display:grid;place-items:center;background:var(--strong);color:var(--on-strong)}
+.send svg{width:20px;height:20px}
+.done{position:absolute;left:16px;right:16px;bottom:88px;padding:16px 18px;border-radius:24px;text-align:center;background:var(--surf);border:1px solid var(--surf-line);box-shadow:var(--surf-shadow)}
+.done b{display:block;font:400 16px/1.45 var(--serif)}
+.done span{display:block;margin-top:5px;font-size:12.5px;color:var(--t3)}
+
+/* 탭바 */
+.tabs{position:absolute;left:16px;right:16px;bottom:14px;display:flex;gap:4px;padding:6px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--surf-line);box-shadow:0 12px 36px rgba(60,40,110,.22)}
+.dark .tabs{background:rgba(26,22,34,.86)}
+.tab{flex:1;height:52px;border-radius:999px;display:grid;place-items:center;color:var(--t3)}
+.tab svg{width:26px;height:26px}
+.tab.on{background:var(--strong);color:var(--on-strong)}
+
+/* 첫 설정 */
+.setup{position:absolute;left:0;right:0;top:88px;bottom:80px;padding:6px 20px 0;overflow:hidden}
+.hi{display:flex;flex-direction:column;align-items:center;text-align:center;margin:4px 0 14px}
+.hi .av{width:54px;height:54px}
+.hi h2{margin:12px 0 4px;font:400 21px/1.35 var(--serif)}
+.hi p{margin:0;font-size:13px;color:var(--t3)}
+.q{margin-top:12px}
+.q h3{margin:0 0 7px;font-size:13.5px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:36px;padding:0 13px;border-radius:999px;display:inline-flex;align-items:center;font-size:13.5px;background:var(--surf);border:1px solid var(--surf-line);color:var(--t2)}
+.chip.on{background:var(--strong);border-color:var(--strong);color:var(--on-strong)}
+.go{margin-top:16px;height:52px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:var(--strong);color:var(--on-strong);font-size:15px;font-weight:500}
+.skip{margin-top:9px;text-align:center;font-size:12.5px;color:var(--t3)}
+
+.notes{max-width:900px;padding:0 max(5vw,16px) 40px}
+.notes h2{font:400 20px 'Gowun Batang',serif;margin:0 0 8px}
+.notes li{margin:4px 0;color:#3d3752}
+@media (prefers-reduced-motion:no-preference){.typing i{animation:b 1.2s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}@keyframes b{0%,60%,100%{opacity:.35}30%{opacity:1}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>달과 이야기 · 채팅 탭 시안</h1>
+  <p>기획서 G 기준 화면 다섯 장이에요. 옆으로 넘겨 보세요. 대화 내용은 설명용 예시예요.</p>
+</header>
+<div class="nav"><button id="prev" type="button">← 이전</button><button id="next" type="button">다음 →</button></div>
+<div class="rail" id="rail"></div>
+<section class="notes">
+  <h2>이 시안에서 정한 것</h2>
+  <ul>
+    <li>하단 탭은 오늘 · 달력 · 주기 · <b>대화</b> · 마이 순서예요. 대화가 오른쪽에서 2번째예요.</li>
+    <li>오늘 대화량 막대는 숫자 없이 차오르기만 해요. 80%부터 진해지고 "거의 찼어요"가 보여요. 꽉 차면 무지개 테두리와 달 표시로 바뀌고 입력창 자리에 마무리 카드가 나와요.</li>
+    <li>입력은 2000자까지예요. 1800자부터 글자 수가 보여요.</li>
+    <li>처음 열면 말투, 대답 길이, 힘들 때 원하는 것, 기억 꺼내기 4가지를 칩으로 골라요. 오른쪽 위 버튼으로 언제든 다시 바꿔요.</li>
+    <li>제안: 달이 무언가를 메모리에 담았을 때 말풍선 아래에 "기억해 둘게요" 한 줄을 작게 보여 줘요. 무엇이 쌓이는지 사용자가 알 수 있어요. 빼도 돼요.</li>
+  </ul>
+</section>
+
+<template id="tabs"><div class="tabs">
+  <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg></div>
+  <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="15" rx="3.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></div>
+  <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 19v-5M12 19V7M19 19v-9"/></svg></div>
+  <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5 17.5V8.5A3.5 3.5 0 018.5 5h7A3.5 3.5 0 0119 8.5v5a3.5 3.5 0 01-3.5 3.5H10l-5 3.5z"/><path d="M14.2 9.2a2.4 2.4 0 102 3.3 2 2 0 01-2-3.3z" fill="currentColor" stroke="none"/></svg></div>
+  <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="9" r="4"/><path d="M4.5 20c1.5-3.5 4.3-5 7.5-5s6 1.5 7.5 5"/></svg></div>
+</div></template>
+
+<script>
+{
+const gear='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
+const sendI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+const moonI='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg>';
+const top='<div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="bar"><span class="ttl">달과 이야기</span><span class="ib" aria-label="말투 설정">'+gear+'</span></div>';
+const meter=(p,cls,l,r)=>'<div class="meter '+cls+'"><div class="mh"><b>오늘의 이야기</b><span>'+r+'</span></div><div class="track"><div class="fill" style="width:'+p+'%"></div>'+(cls==='full'?'<span class="moon">'+moonI+'</span>':'')+'</div></div>';
+const ai=t=>'<div class="ai"><span class="av"></span><div class="m">'+t+'</div></div>';
+const me=t=>'<div class="m me">'+t+'</div>';
+const mem=t=>'<div class="mem"><i></i>기억해 둘게요 · '+t+'</div>';
+const input=(c)=>'<div class="in"><div class="box"><p>달에게 이야기하기</p>'+(c?'<small>'+c+'</small>':'')+'</div><button class="send" aria-label="보내기">'+sendI+'</button></div>';
+const tabs=document.getElementById('tabs').innerHTML;
+const chips=(arr,on)=>'<div class="chips">'+arr.map((x,i)=>'<span class="chip'+(i===on?' on':'')+'">'+x+'</span>').join('')+'</div>';
+
+const convo=ai('오늘은 기운이 처지는 쪽일 수 있다고 했었죠. 지금은 좀 어때?')+me('오후부터 진짜 축 처졌어. 어제 새벽 2시까지 일했거든')+ai('잠이 짧았구나. 지난 가을에도 잠 부족한 날 다음에 방전이 왔다고 했었어. 오늘은 일찍 눕는 게 제일 좋은 약일 것 같아.')+mem('잠이 짧으면 다음 날 처짐')+me('맞아 저번에 산책했을 때는 좀 나았는데');
+
+const screens=[
+ {b:'1. 처음 열었을 때',d:'말투를 정하는 질문 4개. 건너뛰면 기본값으로 시작해요.',cls:'',h:top+'<div class="setup"><div class="hi"><span class="av"></span><h2>나랑 어떻게 이야기할까요?</h2><p>나중에 언제든 바꿀 수 있어요</p></div>'+
+  '<div class="q"><h3>달이 어떻게 말하면 편해요?</h3>'+chips(['반말','존댓말'],0)+'</div>'+
+  '<div class="q"><h3>대답은 얼마나 길면 좋아요?</h3>'+chips(['짧게','보통','자세히'],0)+'</div>'+
+  '<div class="q"><h3>힘들 때 뭐가 더 필요해요?</h3>'+chips(['그냥 들어주기','해결책 같이 찾기'],0)+'</div>'+
+  '<div class="q"><h3>지난 기록 얘기는?</h3>'+chips(['먼저 꺼내줘도 돼요','내가 물을 때만'],1)+'</div>'+
+  '<div class="go">이야기 시작하기</div><div class="skip">건너뛰기</div></div>'+tabs},
+ {b:'2. 대화 중',d:'막대가 오늘 쓴 만큼 차올라요. 숫자는 보이지 않아요.',cls:'',h:top+meter(34,'','','')+'<div class="chat"><div class="day">오늘</div>'+convo+ai('<span class="typing"><i></i><i></i><i></i></span>').replace('class="m"','class="m" style="padding:0"')+'</div>'+input('')+tabs},
+ {b:'3. 거의 찼을 때 (80% 이상)',d:'막대 색이 진해지고 안내가 붙어요. 긴 글을 쓰면 글자 수가 보여요.',cls:'',h:top+meter(86,'warn','','거의 찼어요')+'<div class="chat">'+convo+ai('산책이 도움이 됐다니 좋다. 오늘 저녁에 10분만 걸어볼래? 무리 말고.')+mem('산책은 도움이 됨')+'</div>'+input('1,860 / 2,000')+tabs},
+ {b:'4. 오늘 한도가 꽉 찼을 때',d:'막대가 꽉 찬 모양으로 바뀌고 입력창이 마무리 카드로 바뀌어요. 자정에 다시 비어요.',cls:'',h:top+meter(100,'full','','오늘은 여기까지')+'<div class="chat" style="bottom:176px">'+me('응 오늘은 일찍 잘게. 고마워')+ai('잘 자. 오늘 이야기는 내가 잘 기억해 둘게.')+'</div><div class="done"><b>오늘 이야기는 여기까지 기억해 둘게요</b><span>내일 다시 들려주세요 · 밤 12시에 다시 채워져요</span></div>'+tabs},
+ {b:'5. 다크 모드 · 대화 중',d:'앱 다크 테마 토큰을 그대로 써요.',cls:'dark',h:top+meter(52,'','','')+'<div class="chat">'+convo+'</div>'+input('')+tabs}
+];
+const rail=document.getElementById('rail');
+rail.innerHTML=screens.map(s=>'<div class="item"><p class="cap"><b>'+s.b+'</b>'+s.d+'</p><div class="ph '+s.cls+'">'+s.h+'</div></div>').join('');
+const items=[...rail.children];
+let cur=0;
+const go=d=>{cur=Math.max(0,Math.min(items.length-1,cur+d));items[cur].scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})};
+document.getElementById('prev').onclick=()=>go(-1);
+document.getElementById('next').onclick=()=>go(1);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)});
+}
+</script>
+</body>
+</html>

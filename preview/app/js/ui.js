@@ -579,7 +579,7 @@ function renderGraph() {
 
 /* ── 탭 전환 ── */
 function switchTab(tab) {
-  ['home', 'calendar', 'graph', 'mypage'].forEach(t => {
+  ['home', 'calendar', 'graph', 'chat', 'mypage'].forEach(t => {
     const section = document.getElementById(`tab-${t}`);
     if (section) section.classList.toggle('active', t === tab);
   });
@@ -595,6 +595,7 @@ function switchTab(tab) {
   if (tab === 'calendar') renderCalendar();
   if (tab === 'graph') renderGraph();
   if (tab === 'mypage') renderMypage();
+  if (tab === 'chat' && typeof renderChat === 'function') renderChat();
   if (tab === 'home') updateStatus();
 }
 
