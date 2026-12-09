@@ -645,8 +645,10 @@ html[data-mode="dark"]{--cal-period:rgba(214,163,176,.26); --cal-pred:rgba(226,1
 @keyframes qIn{from{transform:translateY(16px) scale(.98); opacity:0} to{transform:none; opacity:1}}
 .q-close{position:absolute; top:14px; right:14px; background:rgba(30,34,46,.05)}
 #question-loading{text-align:center; padding:20px 0 16px}
-.q-orb{position:relative; width:110px; margin:0 auto}
-.q-orb .orb-img{width:100%}
+/* 로딩: 3D 달 구슬(캔버스, js/question-loader.js) + 2.4초마다 바뀌는 문구 */
+.q-sphere{display:block; width:150px; height:150px; margin:-18px auto -21px}
+.q-line-in{animation:qLineIn .5s ease both}
+@keyframes qLineIn{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
 .q-loading-text{margin-top:18px; font-size:13px; font-weight:300; color:var(--ink-52); line-height:1.8}
 .q-kicker{font-size:11px; font-weight:400; letter-spacing:.18em; color:var(--ink-40)}
 .question-text{
@@ -1079,6 +1081,20 @@ html[data-mode="dark"]{--surf-solid:#1A1622}
 .h-q-row .q-hint.show{display:inline-flex}
 .q-open{display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 8px 0 18px; border:0; background:none; cursor:pointer; font-size:14px; font-weight:500; color:var(--t1)}
 .q-x{width:30px; height:30px; border-radius:50%; border:0; background:none; cursor:pointer; color:var(--t4); font-size:12px}
+/* 오늘의 질문 카드: 홈 맨 위, 리포트 띠와 같은 크기의 차분한 면 */
+.h-qtop{display:none; align-items:center; width:calc(100% - 40px); margin:14px 20px 0; padding:0 6px 0 0;
+  border-radius:22px; border:1px solid var(--surf-line); background:var(--surf-solid); color:var(--t1); box-shadow:var(--surf-shadow)}
+.h-qtop.show{display:flex}
+.h-qtop + .h-report{margin-top:10px}
+.h-qtop-open{flex:1; min-width:0; display:flex; align-items:center; gap:12px; padding:12px 4px 12px 12px; border:0; background:none; cursor:pointer; text-align:left; color:inherit}
+.h-qtop-open > svg{width:16px; height:16px; color:var(--t3); flex:0 0 auto}
+.h-qtop-ic{width:40px; height:40px; border-radius:14px; flex:0 0 auto; display:grid; place-items:center; background:color-mix(in srgb, var(--qdot) 22%, transparent)}
+.h-qtop-ic i{width:9px; height:9px; border-radius:50%; background:var(--qdot); display:block; animation:qPing 2.2s ease-out infinite}
+@keyframes qPing{0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--qdot) 60%, transparent)} 70%,100%{box-shadow:0 0 0 10px color-mix(in srgb, var(--qdot) 0%, transparent)}}
+.h-qtop #question-sub{display:block}
+.h-qtop-x{width:36px; height:36px; flex:0 0 auto; border-radius:50%; border:0; background:none; cursor:pointer; color:var(--t4); display:grid; place-items:center}
+.h-qtop-x svg{width:14px; height:14px}
+@media (prefers-reduced-motion: reduce){ .h-qtop-ic i{animation:none} }
 .h-share{display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 18px; border-radius:999px; cursor:pointer;
   border:1px solid var(--surf-line); background:var(--surf); box-shadow:var(--surf-shadow); font-size:14px; font-weight:500; color:var(--t1)}
 .h-share[hidden]{display:none}
