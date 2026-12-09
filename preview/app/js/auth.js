@@ -83,15 +83,19 @@ async function showApp(user) {
   if (!user) return;
 
   const isSameUser = currentUser && currentUser.id === user.id;
-  currentUser = user;
 
   hideSplash();
   const login = document.getElementById('login-screen');
   if (login) { login.classList.remove('show'); login.style.display = ''; }
   document.getElementById('app-main').classList.add('show');
-  if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
 
   if (isSameUser) return;
+
+  // 가입 동의를 받기 전에는 currentUser를 두지 않는다 → 기록 불러오기·AI 호출이 시작되지 않음
+  const agreed = await ensureConsent(user);
+  if (!agreed) return;
+  currentUser = user;
+  if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
 
   try {
     await ensureFreshSession();
@@ -206,14 +210,111 @@ async function saveNickname() {
 }
 
 async function deleteAccount() {
-  if (!confirm('정말 탈퇴하시겠어요? 모든 데이터가 삭제되고 복구할 수 없어요.')) return;
-  if (!currentUser) return;
-  await sb.from('daily_logs').delete().eq('user_id', currentUser.id);
-  await sb.from('period_records').delete().eq('user_id', currentUser.id);
-  await sb.from('cycle_reports').delete().eq('user_id', currentUser.id);
-  await sb.from('user_profiles').delete().eq('id', currentUser.id);
-  await sb.auth.signOut();
+  if (!confirm('정말 탈퇴하시겠어요? 모든 기록과 계정 정보가 삭제되고 복구할 수 없어요.')) return;
+  // 서버에서 로그인 계정까지 지워 모든 테이블이 함께 삭제되게 한다
+  try {
+    await ensureFreshSession();
+    const { data, error } = await sb.functions.invoke('delete-account', { body: { confirm: 'delete-my-account' } });
+    if (error || !data?.ok) throw new Error(error?.message || 'delete failed');
+  } catch (e) {
+    console.warn('[auth] 탈퇴 실패:', e && e.message);
+    showToast('탈퇴를 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    return;
+  }
+  try { await sb.auth.signOut({ scope: 'local' }); } catch (_) {}
   currentUser = null;
+  _consentUserId = null;
   localStorage.clear();
+  const c = document.getElementById('consent');
+  if (c) c.hidden = true;
   showLoginScreen();
+  showToast('탈퇴가 끝났어요. 그동안 고마웠어요.');
+}
+
+/* ── 가입 동의 (기획서 H) ──
+   필수 5개(약관·개인정보·민감정보·국외 이전·만 14세)를 현재 버전으로 모두 받아야 앱을 쓸 수 있다.
+   약관이 바뀌면 CONSENT_VERSION만 올리면 모두에게 다시 묻는다. */
+const CONSENT_VERSION = '2026-12';
+const CONSENT_KINDS = ['terms', 'privacy', 'sensitive', 'overseas', 'age14'];
+let _consentUserId = null;
+let _consentResolve = null;
+
+function _consentCacheKey(uid) { return 'consent_' + uid; }
+
+async function ensureConsent(user) {
+  try { if (localStorage.getItem(_consentCacheKey(user.id)) === CONSENT_VERSION) return true; } catch (_) {}
+  try {
+    const { data, error } = await sb.from('user_consents').select('kind')
+      .eq('user_id', user.id).eq('version', CONSENT_VERSION);
+    if (!error) {
+      const have = new Set((data || []).map(r => r.kind));
+      if (CONSENT_KINDS.every(k => have.has(k))) {
+        try { localStorage.setItem(_consentCacheKey(user.id), CONSENT_VERSION); } catch (_) {}
+        return true;
+      }
+    }
+  } catch (e) {
+    console.warn('[consent] 확인 실패:', e && e.message);
+  }
+  return _openConsent(user);
+}
+
+function _openConsent(user) {
+  const el = document.getElementById('consent');
+  if (!el) return Promise.resolve(true);
+  _consentUserId = user.id;
+  // 가입한 지 10분이 넘은 계정 = 기존 회원 → 안내 문구와 탈퇴 버튼
+  const isExisting = user.created_at && (Date.now() - new Date(user.created_at).getTime() > 10 * 60 * 1000);
+  const sub = document.getElementById('consent-sub');
+  if (sub) sub.textContent = isExisting
+    ? '달의 기록에 이용약관과 개인정보 처리방침이 생겼어요. 남긴 기록은 그대로예요. 계속 쓰시려면 확인해 주세요.'
+    : '몸과 마음의 기록은 소중한 정보라, 어떻게 다루는지 먼저 알려 드릴게요.';
+  const leave = document.getElementById('cs-leave');
+  if (leave) leave.hidden = !isExisting;
+  el.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = false; });
+  consentSync();
+  el.hidden = false;
+  return new Promise(resolve => { _consentResolve = resolve; });
+}
+
+function consentToggleAll(on) {
+  document.querySelectorAll('#consent [data-consent]').forEach(i => { i.checked = on; });
+  consentSync();
+}
+
+function consentSync() {
+  const boxes = [...document.querySelectorAll('#consent [data-consent]')];
+  const all = boxes.every(i => i.checked);
+  const allEl = document.getElementById('cs-all');
+  if (allEl) allEl.checked = all;
+  const go = document.getElementById('cs-go');
+  if (go) go.disabled = !all;
+}
+
+async function consentSubmit() {
+  const uid = _consentUserId;
+  if (!uid) return;
+  const go = document.getElementById('cs-go');
+  if (go) { go.disabled = true; go.textContent = '저장하는 중…'; }
+  const rows = CONSENT_KINDS.map(kind => ({ user_id: uid, kind, version: CONSENT_VERSION }));
+  const { error } = await sb.from('user_consents').upsert(rows, { onConflict: 'user_id,kind,version', ignoreDuplicates: true });
+  if (go) go.textContent = '동의하고 시작하기';
+  if (error) {
+    console.warn('[consent] 저장 실패:', error.message);
+    showToast('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    consentSync();
+    return;
+  }
+  try { localStorage.setItem(_consentCacheKey(uid), CONSENT_VERSION); } catch (_) {}
+  document.getElementById('consent').hidden = true;
+  const r = _consentResolve; _consentResolve = null;
+  if (r) r(true);
+}
+
+async function consentDecline() {
+  document.getElementById('consent').hidden = true;
+  const r = _consentResolve; _consentResolve = null;
+  _consentUserId = null;
+  if (r) r(false);
+  await signOut();
 }
