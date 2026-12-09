@@ -146,7 +146,7 @@ function pickShareTags(records, logs, today, phaseCls, cycleDay, cycle) {
     for (let d = 1; d <= cycle; d++) {
       const ds = addDays(r.start, d - 1);
       if (ds >= today) continue;
-      const samePhase = getCyclePhase(d, cycle) === phaseCls;
+      const samePhase = getCyclePhase(d, cycle, (r.end ? dateDiff(r.end, r.start) + 1 : undefined)) === phaseCls;
       const nearDay = Math.abs(d - cycleDay) <= 2;
       if (!samePhase && !nearDay) continue;
       const log = logs[ds];
@@ -199,9 +199,11 @@ function buildShareSnapshot() {
   const today = getTodayStr();
   const sorted = [...records].sort((a, b) => a.start > b.start ? 1 : -1);
   const last = sorted[sorted.length - 1];
-  const cycle = calcAvgCycle(records);
+  // 홈과 같은 계절 계산 (서버 기준)
+  const info = seasonInfoAt(records, today);
+  const cycle = info ? info.len : serverCycleLen(records);
   const cycleDay = Math.max(1, Math.min(dateDiff(today, last.start) + 1, cycle));
-  const phaseCls = getCyclePhase(cycleDay, cycle);
+  const phaseCls = info ? info.key : getCyclePhase(cycleDay, cycle);
   const phase = SHARE_PHASES[phaseCls];
 
   const { tags, tagSource } = pickShareTags(records, logs, today, phaseCls, cycleDay, cycle);
@@ -236,7 +238,17 @@ function shareB64UrlEncode(text) {
 }
 
 function buildShareUrl(snapshot) {
-  return `${SHARE_BASE_PATH}?share=${shareB64UrlEncode(JSON.stringify(snapshot))}`;
+  // 카카오 모바일 공유 패킷(10K) 제한 대응: 중복 텍스트를 빼고 핵심만 압축해 ?s= 로 전달한다.
+  const compact = [
+    3,
+    snapshot.nickname || '사용자',
+    Number(snapshot.cycleDay) || 1,
+    Number(snapshot.cycleLength) || SHARE_DEFAULT_CYCLE,
+    snapshot.seasonKey || 'summer',
+    Array.isArray(snapshot.tags) ? snapshot.tags.slice(0, 5) : [],
+    snapshot.tagSource || 'today',
+  ];
+  return `${SHARE_BASE_PATH}?s=${shareB64UrlEncode(JSON.stringify(compact))}`;
 }
 
 // ── 공유 문구 ──
@@ -291,7 +303,7 @@ async function copyShareLink(url) {
 // ── 카카오 SDK (키가 설정된 경우에만 동적 로드) ──
 let shareKakaoSdkPromise = null;
 function loadKakaoSdk() {
-  if (window.Kakao && window.Kakao.Share) return Promise.resolve(window.Kakao);
+  if (window.Kakao && typeof window.Kakao.init === 'function') return Promise.resolve(window.Kakao);
   if (shareKakaoSdkPromise) return shareKakaoSdkPromise;
   shareKakaoSdkPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
@@ -306,8 +318,10 @@ function loadKakaoSdk() {
 
 async function shareViaKakao(snap, url) {
   const Kakao = await loadKakaoSdk();
-  if (!Kakao || !Kakao.Share) throw new Error('kakao sdk unavailable');
+  if (!Kakao || typeof Kakao.init !== 'function') throw new Error('kakao sdk unavailable');
+  // SDK 2.7.x는 init() 뒤에야 Share 같은 모듈이 붙는다 → 키 초기화를 먼저 한다.
   if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY);
+  if (!Kakao.Share || typeof Kakao.Share.sendDefault !== 'function') throw new Error('kakao share unavailable');
   Kakao.Share.sendDefault({
     objectType: 'feed',
     content: {
@@ -371,10 +385,33 @@ function shareCycleBounds(cycleLength) {
 }
 
 function parseShareParam() {
-  const raw = new URLSearchParams(location.search).get('share');
+  const sp = new URLSearchParams(location.search);
+  const raw = sp.get('s') || sp.get('share');
   if (!raw) return null;
   try {
-    const data = JSON.parse(shareB64UrlDecode(raw));
+    let data = JSON.parse(shareB64UrlDecode(raw));
+    if (Array.isArray(data) && data.length >= 5 && data[0] === 3) {
+      const seasonKey = SHARE_PHASES[data[4]] ? data[4] : 'summer';
+      const meta = SHARE_PHASES[seasonKey];
+      const tags = Array.isArray(data[5]) ? data[5] : [];
+      data = {
+        v: 3,
+        nickname: String(data[1] || '사용자'),
+        cycleDay: Number(data[2]) || 1,
+        cycleLength: Number(data[3]) || SHARE_DEFAULT_CYCLE,
+        phaseKey: meta.key,
+        seasonKey,
+        phaseName: meta.name,
+        seasonName: `${meta.season} · ${meta.name}`,
+        seasonEmoji: meta.emoji,
+        insightTitle: meta.insightTitle,
+        insight: meta.insight,
+        insightShort: meta.insightShort,
+        tags,
+        tagSource: typeof data[6] === 'string' ? data[6] : (tags.length ? 'today' : 'none'),
+        care: [],
+      };
+    }
     if (!data || typeof data !== 'object' || !data.seasonName) return null;
     data.nickname = String(data.nickname || '사용자');
     data.seasonName = String(data.seasonName);
@@ -454,4 +491,5 @@ function leaveShareView() {
   location.replace(SHARE_BASE_PATH);
 }
 
-if (new URLSearchParams(location.search).has('share')) renderShareView();
+const shareSearch = new URLSearchParams(location.search);
+if (shareSearch.has('s') || shareSearch.has('share')) renderShareView();

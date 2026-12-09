@@ -92,7 +92,11 @@ async function openQuestionModal() {
   if (_questionGenerating) return;
   _questionGenerating = true;
 
-  document.getElementById('question-loading').style.display = 'block';
+  const loadingEl = document.getElementById('question-loading');
+  // 지난번 실패 문구가 남아 있으면 로딩 화면(차오르는 달)으로 되돌린다
+  if (!loadingEl.dataset.html) loadingEl.dataset.html = loadingEl.innerHTML;
+  else loadingEl.innerHTML = loadingEl.dataset.html;
+  loadingEl.style.display = 'block';
   document.getElementById('question-content').style.display = 'none';
   document.getElementById('question-answer').value = '';
 
