@@ -242,20 +242,25 @@ let _consentResolve = null;
 function _consentCacheKey(uid) { return 'consent_' + uid; }
 
 async function ensureConsent(user) {
-  try { if (localStorage.getItem(_consentCacheKey(user.id)) === CONSENT_VERSION) return true; } catch (_) {}
+  // 앱에 들어올 때마다 서버 기록으로 확인: 현재 버전의 필수 5개 중 하나라도 없으면 동의 화면
   try {
     const { data, error } = await sb.from('user_consents').select('kind')
       .eq('user_id', user.id).eq('version', CONSENT_VERSION);
     if (!error) {
       const have = new Set((data || []).map(r => r.kind));
-      if (CONSENT_KINDS.every(k => have.has(k))) {
-        try { localStorage.setItem(_consentCacheKey(user.id), CONSENT_VERSION); } catch (_) {}
-        return true;
-      }
+      const ok = CONSENT_KINDS.every(k => have.has(k));
+      try {
+        if (ok) localStorage.setItem(_consentCacheKey(user.id), CONSENT_VERSION);
+        else localStorage.removeItem(_consentCacheKey(user.id));
+      } catch (_) {}
+      return ok ? true : _openConsent(user);
     }
+    console.warn('[consent] 확인 실패:', error.message);
   } catch (e) {
     console.warn('[consent] 확인 실패:', e && e.message);
   }
+  // 서버 확인이 안 될 때만(오프라인 등) 이 기기에서 전에 모두 동의한 기록을 믿는다. AI는 서버가 따로 막는다.
+  try { if (localStorage.getItem(_consentCacheKey(user.id)) === CONSENT_VERSION) return true; } catch (_) {}
   return _openConsent(user);
 }
 
