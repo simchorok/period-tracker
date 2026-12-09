@@ -97,7 +97,7 @@ export function memCheck(it: any, userText: string): string | null {
   if (!label || !s) return "빈 칸";
   if (label.length > 12 || s.length > 40) return "길이";
   if (/[\r\n<>`|]/.test(label + s)) return "문자";
-  if (/[一-鿿぀-ヿA-Za-z]/.test(s + label)) return "한글 외 문자";
+  if (/[\u4e00-\u9fff\u3040-\u30ffA-Za-z]/.test(s + label)) return "한글 외 문자";
   if (!/요[.]?$/.test(s)) return "~요로 끝내기";
   if (/(호르몬|시기라|시기여서|때문이에요|진단|정상|질환|병이)/.test(s)) return "단정";
   const nums = s.match(/\d+/g) ?? [];
@@ -161,7 +161,7 @@ async function callAI(system: string, messages: Turn[]) {
 
 const replyCheck = (r: string) => {
   if (!r || r.length > 700) return "길이";
-  if (/[一-鿿぀-ヿ]/.test(r)) return "한글 외 문자";
+  if (/[\u4e00-\u9fff\u3040-\u30ff]/.test(r)) return "한글 외 문자";
   if (/(진단|질환입니다|병이에요|병입니다|처방|\d+\s*mg|복용하세요)/.test(r)) return "진단·약";
   return null;
 };
