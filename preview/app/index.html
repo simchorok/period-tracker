@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261209chat">
+<link rel="stylesheet" href="styles/main.css?v=20261209chat2">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -388,7 +388,7 @@
       <button class="tab-btn active" data-goto="home" onclick="switchTab('home')" aria-label="오늘" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg></button>
       <button class="tab-btn" data-goto="calendar" onclick="switchTab('calendar')" aria-label="달력"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
       <button class="tab-btn" data-goto="graph" onclick="switchTab('graph')" aria-label="주기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 19v-5M12 19V7M19 19v-9"/></svg></button>
-      <button class="tab-btn" data-goto="chat" onclick="switchTab('chat')" aria-label="달과 이야기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M5 17.5V8.5A3.5 3.5 0 018.5 5h7A3.5 3.5 0 0119 8.5v5a3.5 3.5 0 01-3.5 3.5H10l-5 3.5z"/><path d="M14.2 9.2a2.4 2.4 0 102 3.3 2 2 0 01-2-3.3z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="tab-btn" data-goto="chat" onclick="switchTab('chat')" aria-label="달과 이야기"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M5 17.5V8.5A3.5 3.5 0 018.5 5h7A3.5 3.5 0 0119 8.5v5a3.5 3.5 0 01-3.5 3.5H10l-5 3.5z"/><path d="M14.2 9.2a2.4 2.4 0 102 3.3 2 2 0 01-2-3.3z" fill="currentColor" stroke="none"/></svg><span class="tab-new" id="chat-new-dot" hidden></span></span></button>
       <button class="tab-btn" data-goto="mypage" onclick="switchTab('mypage')" aria-label="마이페이지"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4.5 20c1.5-3.5 4.3-5 7.5-5s6 1.5 7.5 5"/></svg></button>
     </nav>
 
@@ -846,7 +846,7 @@
 <script defer src="js/questions.js?v=20261209b"></script>
 <script defer src="js/theme.js?v=20261129c"></script>
 <script defer src="js/ui.js?v=20261209c"></script>
-<script defer src="js/chat.js?v=20261209b"></script>
+<script defer src="js/chat.js?v=20261209c"></script>
 <script defer src="js/report.js?v=20261206b"></script>
 <script defer src="js/share.js?v=20261202a"></script>
 <script defer src="js/app.js?v=20261202a"></script>

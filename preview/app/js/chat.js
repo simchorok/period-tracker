@@ -48,7 +48,19 @@ async function _chatCall(body) {
   return data;
 }
 
+// 하단 대화 탭의 '새로 생김' 점: 이 기기에서 한 번 들어가 보면 사라짐
+function chatNewDot() {
+  const d = document.getElementById('chat-new-dot');
+  if (!d) return;
+  let seen = false;
+  try { seen = localStorage.getItem('chat_seen') === '1'; } catch (_) {}
+  d.hidden = seen;
+}
+document.addEventListener('DOMContentLoaded', chatNewDot);
+
 function renderChat() {
+  try { localStorage.setItem('chat_seen', '1'); } catch (_) {}
+  chatNewDot();
   const uid = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
   if (!uid) return;
   const day = getTodayStr();
