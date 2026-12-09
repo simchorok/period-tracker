@@ -645,25 +645,10 @@ html[data-mode="dark"]{--cal-period:rgba(214,163,176,.26); --cal-pred:rgba(226,1
 @keyframes qIn{from{transform:translateY(16px) scale(.98); opacity:0} to{transform:none; opacity:1}}
 .q-close{position:absolute; top:14px; right:14px; background:rgba(30,34,46,.05)}
 #question-loading{text-align:center; padding:20px 0 16px}
-/* 로딩: 초승달이 보름달로 차오른다 — 마스크 구멍(그림자)이 왼쪽으로 빠져나가며 오른쪽부터 밝아짐. iOS 안전(blur 없음) */
-.q-moon{width:140px; height:140px; margin:-8px auto -11px}
-.q-moon img{display:block; width:140px; height:140px; pointer-events:none; -webkit-user-select:none; user-select:none;
-  -webkit-mask-image:radial-gradient(circle 49px at 140px 70px,transparent 43px,#000 51px); mask-image:radial-gradient(circle 49px at 140px 70px,transparent 43px,#000 51px);
-  -webkit-mask-size:280px 140px; mask-size:280px 140px; -webkit-mask-repeat:repeat-x; mask-repeat:repeat-x;
-  animation:qWax 4.8s cubic-bezier(.45,.05,.35,1) infinite}
-@keyframes qWax{
-  0%{-webkit-mask-position:-70px 0; mask-position:-70px 0; opacity:.55}
-  8%{opacity:1}
-  70%{-webkit-mask-position:-168px 0; mask-position:-168px 0}
-  90%{-webkit-mask-position:-168px 0; mask-position:-168px 0; opacity:1}
-  100%{-webkit-mask-position:-168px 0; mask-position:-168px 0; opacity:.2}}
-.q-dots{display:inline-flex; gap:5px; margin-left:6px; vertical-align:middle}
-.q-dots i{width:4px; height:4px; border-radius:50%; background:var(--lav); animation:rd 1.2s ease-in-out infinite}
-.q-dots i:nth-child(2){animation-delay:.15s}
-.q-dots i:nth-child(3){animation-delay:.3s}
-@media (prefers-reduced-motion: reduce){
-  .q-moon img{animation:none; -webkit-mask-image:none; mask-image:none}
-}
+/* 로딩: 3D 달 구슬(캔버스, js/question-loader.js) + 2.4초마다 바뀌는 문구 */
+.q-sphere{display:block; width:150px; height:150px; margin:-18px auto -21px}
+.q-line-in{animation:qLineIn .5s ease both}
+@keyframes qLineIn{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
 .q-loading-text{margin-top:18px; font-size:13px; font-weight:300; color:var(--ink-52); line-height:1.8}
 .q-kicker{font-size:11px; font-weight:400; letter-spacing:.18em; color:var(--ink-40)}
 .question-text{
@@ -1313,3 +1298,10 @@ html[data-mode="dark"] .w-grid{stroke:rgba(255,255,255,.10)}
 .w-arrow:disabled{opacity:.25; cursor:default}
 html[data-mode="dark"] .w-seg{background:rgba(255,255,255,.08)}
 html[data-mode="dark"] .w-seg button.on{background:rgba(255,255,255,.9); color:#14121C}
+
+/* 이용약관·개인정보 처리방침 링크 (로그인 화면 하단, 마이페이지 맨 아래) */
+.legal-links{display:flex; justify-content:center; align-items:center; gap:8px; margin-top:14px; font-size:12px; font-weight:300; letter-spacing:.01em}
+.legal-links a{color:var(--t3, rgba(42,37,64,.5)); text-decoration:none; padding:4px 2px}
+.legal-links a:hover{text-decoration:underline}
+.legal-links span{color:var(--t3, rgba(42,37,64,.5)); opacity:.6}
+.mypage .legal-links{margin-top:0; padding-bottom:22px}

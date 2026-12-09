@@ -93,10 +93,13 @@ async function openQuestionModal() {
   _questionGenerating = true;
 
   const loadingEl = document.getElementById('question-loading');
-  // 지난번 실패 문구가 남아 있으면 로딩 화면(차오르는 달)으로 되돌린다
+  // 지난번 실패 문구가 남아 있으면 로딩 화면(3D 달 구슬)으로 되돌린다
   if (!loadingEl.dataset.html) loadingEl.dataset.html = loadingEl.innerHTML;
   else loadingEl.innerHTML = loadingEl.dataset.html;
   loadingEl.style.display = 'block';
+  if (typeof QuestionLoader !== 'undefined') {
+    QuestionLoader.start(document.getElementById('question-sphere'), document.getElementById('question-line'));
+  }
   document.getElementById('question-content').style.display = 'none';
   document.getElementById('question-answer').value = '';
 
@@ -135,11 +138,16 @@ async function openQuestionModal() {
 
     currentQuestionText = data.question;
     document.getElementById('question-text').textContent = currentQuestionText;
+    // 구슬이 환하게 밝아지는 마무리 후 질문을 보여 준다
+    if (typeof QuestionLoader !== 'undefined') await QuestionLoader.finish();
+    if (typeof QuestionLoader !== 'undefined') QuestionLoader.stop();
+    if (!document.getElementById('question-modal').classList.contains('open')) return;
     document.getElementById('question-loading').style.display = 'none';
     document.getElementById('question-content').style.display = 'block';
 
   } catch(e) {
     console.error('질문 생성 오류:', e);
+    if (typeof QuestionLoader !== 'undefined') QuestionLoader.stop();
     document.getElementById('question-loading').innerHTML =
       '<div style="text-align:center;padding:20px;color:rgba(30,34,46,.6);font-size:15px;line-height:1.9;">질문을 불러오지 못했어요.<br>잠시 후 다시 시도해주세요.</div>';
   } finally {
@@ -148,6 +156,7 @@ async function openQuestionModal() {
 }
 
 function closeQuestionModal() {
+  if (typeof QuestionLoader !== 'undefined') QuestionLoader.stop();
   document.getElementById('question-modal').classList.remove('open');
   currentQuestionText = null;
   dismissQuestionBanner();
