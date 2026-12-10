@@ -1371,3 +1371,74 @@ html[data-mode="dark"] .consent-brand{color:#B9A8F0}
 .push-test{display:block; margin:4px auto 14px; background:none; border:0; cursor:pointer;
   font-size:12.5px; font-weight:400; color:var(--ink-52); text-decoration:underline; text-underline-offset:3px}
 html[data-mode="dark"] :is(.push-steps li,.push-help,.push-switch-row){background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.12)}
+
+/* ═══════════════ 달과 이야기 (작업 기획서 G) ═══════════════ */
+#tab-chat.active{display:flex; flex-direction:column; height:100%; min-height:0; padding:0 0 calc(86px + env(safe-area-inset-bottom))}
+.ch-bar{flex:0 0 auto}
+.ch-set{position:absolute; right:20px; top:calc(10px + env(safe-area-inset-top)); width:40px; height:40px}
+.ch-set svg{width:18px; height:18px}
+.ch-meter{flex:0 0 auto; margin:10px 20px 0; padding:12px 14px 13px; border-radius:20px; background:var(--surf); border:1px solid var(--surf-line)}
+.ch-mh{display:flex; justify-content:space-between; align-items:baseline; font-size:12.5px; color:var(--t3)}
+.ch-mh b{font-weight:600; color:var(--t1)}
+.ch-track{position:relative; margin-top:9px; height:8px; border-radius:99px; background:color-mix(in srgb, var(--t4) 22%, transparent)}
+.ch-fill{position:absolute; left:0; top:0; bottom:0; width:0; border-radius:99px; background:linear-gradient(90deg, var(--fill-a), var(--fill-b)); transition:width .5s ease}
+.ch-fill::after{content:''; position:absolute; right:-3px; top:50%; width:14px; height:14px; margin-top:-7px; border-radius:50%; background:var(--orb); box-shadow:0 0 0 3px var(--surf-solid)}
+.ch-fill[style*="width: 0%"]::after{display:none}
+.ch-moon{display:none}
+.ch-meter.warn .ch-fill{background:linear-gradient(90deg, var(--fill-b), var(--accent))}
+.ch-meter.warn #chat-meter-r{color:var(--accent)}
+.ch-meter.full{background:linear-gradient(var(--surf-solid),var(--surf-solid)) padding-box, linear-gradient(120deg,#C9B3FF,#F2A9C4 50%,#FFC9A0) border-box; border:1.5px solid transparent}
+.ch-meter.full .ch-track{height:10px; background:none}
+.ch-meter.full .ch-fill{background:linear-gradient(90deg,#C9B3FF,#F2A9C4 55%,#FFC9A0)}
+.ch-meter.full .ch-fill::after{display:none}
+.ch-meter.full .ch-moon{display:grid; place-items:center; position:absolute; right:-2px; top:50%; margin-top:-11px; width:22px; height:22px; border-radius:50%; background:var(--surf-solid); color:var(--accent)}
+.ch-moon svg{width:15px; height:15px}
+.ch-notice{flex:0 0 auto; margin:8px 20px 0; padding:9px 14px; border-radius:14px; font-size:13px; color:var(--t2); background:var(--surf); border:1px solid var(--surf-line)}
+.ch-notice[hidden]{display:none}
+.ch-list{flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px 20px 8px; display:flex; flex-direction:column; gap:10px}
+.ch-list[hidden]{display:none}
+.ch-day{align-self:center; font-size:11.5px; color:var(--t3); margin-top:auto}
+.ch-m{max-width:80%; padding:11px 14px; font-size:14.5px; line-height:1.6; border-radius:20px; color:var(--t1); word-break:keep-all; overflow-wrap:anywhere}
+.ch-ai{display:flex; gap:8px; align-items:flex-end}
+.ch-av{width:28px; height:28px; flex:0 0 auto; border-radius:50%; background:var(--orb)}
+.ch-ai .ch-m{background:var(--surf); border:1px solid var(--surf-line); border-bottom-left-radius:6px; max-width:calc(80% + 10px)}
+.ch-me{align-self:flex-end; background:var(--strong); color:var(--on-strong); border-bottom-right-radius:6px}
+.ch-mem{margin:-4px 0 0 36px; font-size:11.5px; color:var(--t3); display:flex; align-items:center; gap:5px}
+.ch-mem i{width:6px; height:6px; border-radius:50%; background:var(--accent); opacity:.7; flex:0 0 auto}
+.ch-typing{display:flex; gap:4px; padding:15px 16px}
+.ch-typing i{width:6px; height:6px; border-radius:50%; background:var(--t4)}
+@media (prefers-reduced-motion:no-preference){.ch-typing i{animation:chb 1.2s infinite}.ch-typing i:nth-child(2){animation-delay:.15s}.ch-typing i:nth-child(3){animation-delay:.3s}@keyframes chb{0%,60%,100%{opacity:.35}30%{opacity:1}}}
+.ch-in{flex:0 0 auto; display:flex; align-items:flex-end; gap:8px; margin:6px 16px 0}
+.ch-in[hidden]{display:none}
+.ch-box{flex:1; min-width:0; padding:13px 16px 11px 18px; border-radius:26px; background:var(--surf-solid); border:1px solid var(--surf-line)}
+.ch-box textarea{display:block; width:100%; border:0; outline:0; background:none; padding:0; font-size:16px; line-height:1.45; color:var(--t1); max-height:140px}
+.ch-box textarea::placeholder{color:var(--t4)}
+.ch-box small{display:block; text-align:right; font-size:11px; color:var(--t4); margin-top:2px}
+.ch-box small.over{color:var(--accent)}
+.ch-box small[hidden]{display:none}
+.ch-send{width:50px; height:50px; flex:0 0 auto; border-radius:50%; border:0; cursor:pointer; display:grid; place-items:center; background:var(--strong); color:var(--on-strong)}
+.ch-send svg{width:20px; height:20px}
+.ch-send:disabled{opacity:.35; cursor:default}
+.ch-done{flex:0 0 auto; margin:6px 16px 0; padding:16px 18px; border-radius:24px; text-align:center; background:var(--surf); border:1px solid var(--surf-line)}
+.ch-done[hidden]{display:none}
+.ch-done b{display:block; font:400 16px/1.45 var(--serif); color:var(--t1)}
+.ch-done span{display:block; margin-top:5px; font-size:12.5px; color:var(--t3)}
+.ch-setup{flex:1 1 auto; min-height:0; overflow-y:auto; padding:6px 20px 12px}
+.ch-setup[hidden]{display:none}
+.ch-hi{display:flex; flex-direction:column; align-items:center; text-align:center; margin:4px 0 10px}
+.ch-hi .ch-av{width:54px; height:54px}
+.ch-hi h2{margin:12px 0 4px; font:400 21px/1.35 var(--serif); color:var(--t1)}
+.ch-hi p{margin:0; font-size:13px; color:var(--t3)}
+.ch-q{margin-top:14px}
+.ch-q h3{margin:0 0 8px; font-size:13.5px; font-weight:600; color:var(--t1)}
+.ch-chips{display:flex; flex-wrap:wrap; gap:6px}
+.ch-chip{min-height:40px; padding:0 14px; border-radius:999px; cursor:pointer; font-size:14px; background:var(--surf); border:1px solid var(--surf-line); color:var(--t2)}
+.ch-chip.on{background:var(--strong); border-color:var(--strong); color:var(--on-strong)}
+.ch-go{display:block; width:100%; margin-top:18px; height:52px; border:0; border-radius:999px; cursor:pointer; background:var(--strong); color:var(--on-strong); font-size:15px; font-weight:500}
+.ch-skip{display:block; margin:8px auto 0; min-height:40px; padding:0 14px; border:0; background:none; cursor:pointer; font-size:13px; color:var(--t3)}
+.ch-skip[hidden]{display:none}
+
+/* 대화 탭 '새로 생김' 빨간 점: 처음 들어가 보기 전까지 */
+.tab-btn[data-goto="chat"] .tab-ico{position:relative; display:inline-flex}
+.tab-new{position:absolute; top:0; right:-1px; width:8px; height:8px; border-radius:50%; background:#F0443A; box-shadow:0 0 0 2px var(--surf-solid)}
+.tab-new[hidden]{display:none}
