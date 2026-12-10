@@ -1412,3 +1412,33 @@ html[data-mode="dark"] .consent-brand{color:#B9A8F0}
 .tab-btn[data-goto="chat"] .tab-ico{position:relative; display:inline-flex}
 .tab-new{position:absolute; top:0; right:-1px; width:8px; height:8px; border-radius:50%; background:#F0443A; box-shadow:0 0 0 2px var(--surf-solid)}
 .tab-new[hidden]{display:none}
+
+/* ═══════════════ 알림 (기획서 I) ═══════════════ */
+.push-sheet .sheet-sub{line-height:1.6}
+.push-moon{font-size:28px; text-align:center; margin:-4px 0 10px}
+.push-label{margin:22px 0 10px; text-align:center; font-size:11.5px; font-weight:400; letter-spacing:.06em; color:var(--ink-52)}
+.push-times{display:flex; gap:8px; justify-content:center}
+.push-actions{display:flex; flex-direction:column; gap:8px; margin:22px 0 10px}
+.push-actions .btn{flex:0 0 auto; width:100%}
+.push-steps{list-style:none; margin:20px 0 16px; padding:0; display:flex; flex-direction:column; gap:8px}
+.push-steps li{display:flex; align-items:center; gap:12px; padding:14px 15px; border-radius:18px;
+  background:rgba(255,255,255,.72); border:1px solid #FFFFFF; font-size:14px; font-weight:300; color:var(--ink-80); line-height:1.5}
+.push-steps b{font-weight:500; color:var(--ink)}
+.push-step-n{flex:0 0 auto; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:var(--ink); color:#FFFFFF; font-size:12px; font-weight:500}
+.push-ico{width:17px; height:17px; vertical-align:-3px; margin:0 2px; color:#3478F6}
+.push-help{margin:16px 0 14px; padding:14px 15px; border-radius:18px; background:rgba(255,255,255,.72); border:1px solid #FFFFFF;
+  font-size:13.5px; font-weight:300; line-height:1.6; color:var(--ink-80)}
+.push-help b{font-weight:500; color:var(--ink)}
+.push-list{display:flex; flex-direction:column; gap:8px; margin:20px 0 12px}
+.push-switch-row{display:flex; align-items:center; gap:13px; width:100%; cursor:pointer; text-align:left;
+  background:rgba(255,255,255,.72); border:1px solid #FFFFFF; border-radius:18px; padding:14px 15px}
+.push-switch{flex:0 0 auto; width:44px; height:26px; border-radius:26px; background:rgba(30,34,46,.16); position:relative; transition:background .18s ease}
+.push-switch span{position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#FFFFFF;
+  box-shadow:0 2px 6px rgba(30,34,46,.2); transition:transform .18s ease}
+.push-switch.on{background:var(--lav)}
+.push-switch.on span{transform:translateX(18px)}
+.push-time-row{padding:2px 0 6px}
+.push-test{display:block; margin:4px auto 14px; background:none; border:0; cursor:pointer;
+  font-size:12.5px; font-weight:400; color:var(--ink-52); text-decoration:underline; text-underline-offset:3px}
+html[data-mode="dark"] :is(.push-steps li,.push-help,.push-switch-row){background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.12)}

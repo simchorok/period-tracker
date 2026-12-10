@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261209d">
+<link rel="stylesheet" href="styles/main.css?v=20261209push1">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -345,6 +345,12 @@
               <span class="q-dot lav"></span>
               <span class="q-label">오늘 상태 공유</span>
               <span class="q-sub">파트너에게</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+            <button class="quiet-row card" onclick="pushOpenSettings()">
+              <span class="q-dot lav"></span>
+              <span class="q-label">알림 설정</span>
+              <span class="q-sub" id="push-row-sub">꺼짐</span>
               <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
             </button>
           </div>
@@ -814,15 +820,16 @@
 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="js/config.js?v=20261205"></script>
-<script defer src="js/auth.js?v=20261209e"></script>
-<script defer src="js/records.js?v=20261208a"></script>
+<script defer src="js/auth.js?v=20261209p1"></script>
+<script defer src="js/records.js?v=20261209p1"></script>
 <script defer src="js/question-loader.js?v=20261209b"></script>
 <script defer src="js/questions.js?v=20261209b"></script>
 <script defer src="js/theme.js?v=20261129c"></script>
 <script defer src="js/ui.js?v=20261129c"></script>
 <script defer src="js/report.js?v=20261206b"></script>
 <script defer src="js/share.js?v=20261202a"></script>
-<script defer src="js/app.js?v=20261202a"></script>
+<script defer src="js/push.js?v=20261209p1"></script>
+<script defer src="js/app.js?v=20261209p1"></script>
 <div class="share-view" id="share-view" hidden></div>
 </body>
 </html>

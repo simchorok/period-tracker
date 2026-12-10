@@ -436,6 +436,9 @@ async function saveLog() {
       const alreadyAnswered = existingLog?.tag_answer;
       if ((allTags.length > 0 || entry.memo) && logTargetDate === today && !alreadyDismissed && !alreadyAnswered) {
         showQuestionBanner(logTargetDate, allTags, !!entry.memo);
+      } else if (logTargetDate === today && typeof pushAfterSave === 'function') {
+        // 질문 창이 뜨지 않을 때만 알림 안내(한 번에 창 하나)
+        setTimeout(() => pushAfterSave(), 500);
       }
     } else {
       const hadLog = !!logs[logTargetDate];
