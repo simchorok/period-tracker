@@ -178,10 +178,9 @@ async function runCron(db: ReturnType<typeof createClient>, vapidKeys: CryptoKey
     const last = lastPush.get(uid) ?? 0;
     if (last >= midnight.getTime()) continue; // 하루 최대 1개
     const seen = seenBy.get(uid) ?? 0;
-    const seen0 = seenBy.get(uid) ?? 0;
     if (kind === "trip") {
       // 여행 알림은 날짜가 중요해서 빈도 줄이기는 적용하지 않는다(30일 넘게 안 연 사람만 멈춤)
-      if (!seen0 || (Date.now() - seen0) / 86400000 >= 30) continue;
+      if (!seen || (Date.now() - seen) / 86400000 >= 30) continue;
       const due = tripDue.get(uid)!;
       if (await sendToUser(db, vapidKeys, uid, subs, "trip", now.dayIndex, `trip_${due.what}`)) {
         sent++;
