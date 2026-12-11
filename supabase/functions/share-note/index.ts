@@ -39,7 +39,7 @@ const okRes = (body: unknown) =>
 // 한 마디 정리: 제어 문자·태그 기호 제거, 공백 정리, 60자
 export function cleanNote(raw: unknown): string {
   if (typeof raw !== "string") return "";
-  return raw.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, NOTE_MAX);
+  return raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]/gu, " ").replace(/\s+/g, " ").trim().slice(0, NOTE_MAX);
 }
 
 // 받는 사람에게 보여 줄 돌봄은 이 목록에서만 고른다 (AI는 번호만 고름 → 이유 단서 내용이 새어 나갈 수 없음)
