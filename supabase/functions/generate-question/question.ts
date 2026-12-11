@@ -187,7 +187,7 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
   else if (yesterdayAnswer) { hook = "어제 이어가기"; hookFact = `어제 질문에 이렇게 답했어요: "${yesterdayAnswer.slice(0, 60)}"`; }
   else if (chronic) { hook = "원래 있는 증상"; hookFact = `'${top}'는 이 사람이 원래(평소에도) 있다고 말한 증상이에요.${chronicSaid ? ` 그때 이렇게 적었어요: "${chronicSaid}"` : ""}`; }
   else if (seasonFact) { hook = "지난 같은 계절"; hookFact = `${seasonFact}${pastAnswer ? ` 그때 이유를 묻자 이렇게 답했어요: "${pastAnswer}"` : ""}`; }
-  else if (care && careKnown?.facts?.tried === true) { hook = "돌봄 이어가기"; hookFact = `지난 사이클 리포트에서 이 계절(${now!.season})에 제안한 돌봄: "${care}" — 이 사람은 실제로 해 봤고, 반응은 '${String(careKnown.facts?.effect ?? "모름")}'이에요. (${careKnown.summary})`; }
+  else if (care && careKnown?.facts?.tried === true) { hook = "돌봄 이어가기"; hookFact = `지난 사이클 리포트에서 이 계절(${now!.season})에 제안한 돌봄: "${care}" — 이 사람은 실제로 해 봤고, 반응은 '${["도움됨", "조금 도움됨", "그대로"].includes(String(careKnown.facts?.effect)) ? String(careKnown.facts?.effect) : "모름"}'이에요. (${String(careKnown.summary ?? "").replace(/["\r\n]/g, " ").slice(0, 60)})`; }
   else if (care) { hook = "돌봄 확인"; hookFact = `지난 사이클 리포트에서 이 계절(${now!.season})에 해 보라고 제안한 돌봄: "${care}" — 실제로 해 봤는지는 모름`; }
   // 생리 중(겨울)의 생리 관련 통증은 원인을 묻지 않고 지난 생리 때와 비교
   const periodPain = !!now && now.season === "겨울" && /생리통|복통|허리|유방통/.test(top);
