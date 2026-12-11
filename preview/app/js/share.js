@@ -206,7 +206,10 @@ function buildShareSnapshot() {
   const phaseCls = info ? info.key : getCyclePhase(cycleDay, cycle);
   const phase = SHARE_PHASES[phaseCls];
 
-  const { tags, tagSource } = pickShareTags(records, logs, today, phaseCls, cycleDay, cycle);
+  // 오늘 남긴 태그만 공유. 지난 패턴은 서버(회원 메모리, 원래 있는 증상 제외)가 준 것만 씀
+  const picked = pickShareTags(records, logs, today, phaseCls, cycleDay, cycle);
+  const tags = picked.tagSource === 'today' ? picked.tags : [];
+  const tagSource = tags.length ? 'today' : 'none';
   const nickname = (typeof userNickname === 'string' && userNickname.trim()) ? userNickname.trim() : '사용자';
 
   return {
@@ -242,7 +245,7 @@ function shareB64UrlEncode(text) {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-// v4: [4, 닉네임, 일차, 주기, 계절, 태그[], 태그출처, 날짜, 예보한줄, 이시기패턴[], 생리다가옴(0/1), 돌봄[[제목,문장]], 한마디]
+// v4: [4, 닉네임, 일차, 주기, 계절, 태그[], 태그출처, 날짜, 예보한줄, 이시기패턴[], 생리다가옴(0/1), 돌봄[[제목,문장]], 한마디, 돌봄칸끔(0/1)]
 function buildShareUrl(snap) {
   const compact = [
     4,
@@ -258,6 +261,7 @@ function buildShareUrl(snap) {
     snap.soon ? 1 : 0,
     (snap.care || []).slice(0, 2).map(c => [c.title || '', c.text || '']),
     snap.note || '',
+    snap.noCare ? 1 : 0,
   ];
   return `${SHARE_BASE_PATH}?s=${shareB64UrlEncode(JSON.stringify(compact))}`;
 }
@@ -274,7 +278,7 @@ function buildShareMessage(snap) {
   lines.push(snap.line || snap.insightShort || (meta ? meta.insightShort : ''));
   if (snap.tags && snap.tags.length) lines.push(`오늘의 상태 · ${snap.tags.map(t => `${shareTagEmoji(t)} ${t}`).join(' · ')}`);
   const topCare = (snap.care && snap.care[0]) || shareCareFor(snap)[0];
-  if (topCare) lines.push(`${topCare.title ? topCare.title + ' — ' : ''}${topCare.text}`);
+  if (topCare && !snap.noCare) lines.push(`${topCare.title ? topCare.title + ' — ' : ''}${topCare.text}`);
   return lines.filter(Boolean).join('\n\n');
 }
 
@@ -356,6 +360,7 @@ const SHARE_PARTS = [
   { key: 'line', label: '오늘의 예보' },
   { key: 'tags', label: '오늘의 상태' },
   { key: 'often', label: '이 시기 패턴' },
+  { key: 'care', label: '챙겨 주기' },
 ];
 const _share = { snap: null, mat: null, noteRaw: '', notePolished: '', useRaw: false, off: {}, busy: false };
 
@@ -403,7 +408,7 @@ async function _shareFetch(note) {
   if (cached && !note) return cached;
   if (typeof sb === 'undefined' || !sb || !sb.functions) return cached;
   try {
-    const { data, error } = await sb.functions.invoke('share-note', { body: { date: today, note: note || '', want_care: !cached } });
+    const { data, error } = await sb.functions.invoke('share-note', { body: { date: today, note: note || '', want_care: !cached && !note } });
     if (error || !data) return cached;
     const mat = {
       line: typeof data.line === 'string' ? data.line : '',
@@ -423,8 +428,6 @@ function _shareApplyMat(snap, mat) {
   if (!mat) return snap;
   const out = { ...snap, line: mat.line || '', often: (mat.often || []).slice(0, 3), soon: !!mat.soon,
     care: (mat.care || []).filter(c => c && c.text).slice(0, 2).map(c => ({ title: String(c.title || ''), text: String(c.text || '') })) };
-  // 메모리 패턴이 있으면 앱 즉석 계산('2번 이상')은 쓰지 않음
-  if (out.often.length && out.tagSource === 'pattern') { out.tags = []; out.tagSource = 'none'; }
   return out;
 }
 
@@ -436,6 +439,7 @@ function _shareFinal() {
   if (_share.off.line) s.line = '';
   if (_share.off.tags) { s.tags = []; s.tagSource = 'none'; }
   if (_share.off.often) { s.often = []; s.soon = false; }
+  if (_share.off.care) { s.care = []; s.noCare = true; }
   return s;
 }
 
@@ -443,7 +447,7 @@ function _shareRenderSheet() {
   const el = _shareSheetEl();
   const s = _share.snap;
   const fin = _shareFinal();
-  const has = { note: !!(_share.noteRaw || '').trim(), line: !!s.line, tags: !!(s.tags && s.tags.length), often: !!((s.often && s.often.length) || s.soon) };
+  const has = { note: !!(_share.noteRaw || '').trim(), line: !!s.line, tags: !!(s.tags && s.tags.length), often: !!((s.often && s.often.length) || s.soon), care: true };
   const toggles = SHARE_PARTS.filter(p => has[p.key]).map(p =>
     `<button class="log-tag${_share.off[p.key] ? '' : ' selected'}" onclick="_shareToggle('${p.key}')">${p.label}</button>`).join('');
   const polishedRow = _share.notePolished && _share.noteRaw.trim()
@@ -594,6 +598,7 @@ function parseShareParam() {
         soon: v4 ? data[10] === 1 : false,
         care: v4 && Array.isArray(data[11]) ? data[11].filter(Array.isArray).map(c => ({ title: shareStr(c[0], 16), text: shareStr(c[1], 60) })).filter(c => c.text) : [],
         note: v4 ? shareStr(data[12], 90) : '',
+        noCare: v4 && data[13] === 1,
       };
     }
     if (!data || typeof data !== 'object' || !data.seasonName) return null;
@@ -614,6 +619,7 @@ function parseShareParam() {
     data.line = shareStr(data.line || '', 80);
     data.note = shareStr(data.note || '', 90);
     data.soon = data.soon === true;
+    data.noCare = data.noCare === true;
     data.date = /^\d{4}-\d{2}-\d{2}$/.test(String(data.date || '')) ? data.date : '';
     if (!SHARE_SOURCE_LABEL[data.tagSource]) data.tagSource = data.tags.length ? 'today' : 'none';
     return data;
@@ -656,7 +662,7 @@ function renderShareHtml(snap, opts) {
         ${snap.often && snap.often.length ? `<p class="sv-often">${escapeHtml(seasonWord)}엔 보통 이런 날이 자주 와요</p><div class="sv-tags">${snap.often.map(t => `<span class="sv-tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
         ${snap.soon && !stale ? '<p class="sv-soon">곧 생리가 시작될 수 있어요</p>' : ''}
       </div>` : '';
-  const care = shareCareFor(snap);
+  const care = snap.noCare ? [] : shareCareFor(snap);
   const careHtml = care.map(c => `
       <div class="sv-care-item"><span class="sv-care-orb" aria-hidden="true"></span>
         <div><div class="sv-care-t">${escapeHtml(c.title)}</div><div class="sv-care-x">${escapeHtml(c.text)}</div></div></div>`).join('');
