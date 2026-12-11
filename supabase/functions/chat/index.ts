@@ -29,7 +29,7 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const claudeApiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
 
-export const CENGINE = "2026-12-09.c2";
+export const CENGINE = "2026-12-12.c3";
 const CMODEL = "claude-haiku-5-5";
 // Haiku 5.5 가격(프롬프트 10만 토큰 이하, 2026-12-09 확인): 입력 $0.10, 출력 $0.50, 캐시 읽기 $0.01 /100만 토큰
 // → 토큰 1개당 마이크로 달러: 입력 0.10, 출력 0.50, 캐시 읽기 0.01, 캐시 쓰기 0.125
@@ -49,6 +49,12 @@ const PERSONA: Record<string, string[]> = {
   style: ["들어주기", "해결책"],
   recall: ["먼저", "물을때"],
 };
+// 기억을 예보·질문·리포트가 같이 쓰도록, 채팅 기억에도 앱 태그를 붙임 (작업 기획서 J, P0-1)
+const MEM_TAGS = ["행복해요", "평온해요", "자신감 넘쳐요", "집중이 잘 돼요", "활력 넘쳐요",
+  "예민해요", "불안해요", "슬퍼요", "무기력해요", "감정이 오락가락해요", "우울해요", "갑자기 눈물이 나요",
+  "생리통", "복통", "두통", "허리통증", "온 몸이 쑤셔요", "유방통", "소화가 안돼요", "메스꺼움", "입맛이 없어요",
+  "식욕이 늘었어요", "단 게 당겨요", "두드러기/여드름", "어지러워요", "냉이 많아요", "붓기가 있어요",
+  "기력이 없어요", "좀 처져요", "완전 방전", "피곤해요"];
 const PERSONA_DEFAULT: Record<string, string> = { tone: "존댓말", length: "보통", style: "들어주기", recall: "물을때" };
 
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
@@ -141,6 +147,7 @@ ${how.map((x) => `- ${x}`).join("\n")}
 【기억 후보】 이번 사용자 메시지에서 본인이 직접 말한 것 중, 기록(태그)만으로는 알 수 없는 것만 0~2개 골라요.
 - kind: cause(어떤 상태의 이유 단서, 예: 잠이 짧으면 다음 날 처짐) / stmt(본인의 고정 사실, 예: 소화불량은 원래 있음) / care(해본 돌봄과 효과, 예: 산책은 도움이 됨)
 - label: 2~8자 (예: 잠, 산책, 소화)
+- tags: 이 기억과 이어지는 기분·증상 태그 0~2개 (예: 술 다음 날 피곤 → "피곤해요"). 정해진 목록에서만
 - summary: 40자 이내, "~했어요/~래요/~예요"처럼 ~요로 끝내기. 본인 말을 그대로 옮기지 말고 짧게 풀어서
 - 넣지 않는 것: 그날 기분 하소연 자체, 다른 사람 이야기(이름 등), 추측, 달이 한 말에 동의만 한 것
 - 사용자가 말투를 직접 바꿔 달라고 하면 persona에 적기 (tone: 반말|존댓말, length: 짧게|보통|자세히, style: 들어주기|해결책, recall: 먼저|물을때). 없으면 빈 객체
@@ -155,7 +162,7 @@ const ANSWER_TOOL = {
     type: "object",
     properties: {
       reply: { type: "string" },
-      memory: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: ["cause", "stmt", "care"] }, label: { type: "string" }, summary: { type: "string" } }, required: ["kind", "label", "summary"] } },
+      memory: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: ["cause", "stmt", "care"] }, label: { type: "string" }, summary: { type: "string" }, tags: { type: "array", items: { type: "string", enum: MEM_TAGS } } }, required: ["kind", "label", "summary"] } },
       persona: { type: "object", properties: { tone: { type: "string" }, length: { type: "string" }, style: { type: "string" }, recall: { type: "string" } } },
     },
     required: ["reply", "memory", "persona"],
@@ -348,12 +355,26 @@ ${logLines.join("\n") || "- 최근 3일 기록 없음"}`;
     for (const it of (Array.isArray(parsed.memory) ? parsed.memory : []).slice(0, 2)) {
       if (memCheck(it, userText)) continue;
       const kind = ITEM_KINDS[it.kind], label = String(it.label).trim().replace(/\s+/g, " ");
-      const key = `${kind}|chat|${label}`;
-      const { data: old } = await db.from("user_memory").select("source, evidence").eq("user_id", user_id).eq("kind", kind).eq("key", key).maybeSingle();
+      const tags = [...new Set((Array.isArray(it.tags) ? it.tags : []).map(String).filter((t: string) => MEM_TAGS.includes(t)))].slice(0, 2);
+      // 중복 합치기: 같은 종류에 태그가 겹치고 이름표 낱말이 겹치는 기억이 있으면 새로 만들지 않음
+      // (채팅 기억이면 그 행에 날짜만 더하고, 리포트·운영자 기억이면 이미 아는 것이라 건너뜀)
+      const { data: same } = await db.from("user_memory").select("key, source, summary, facts, evidence").eq("user_id", user_id).eq("kind", kind).eq("status", "active");
+      const lk = label.replace(/[^가-힣]/g, "");
+      const overlap = (r: any) => {
+        const rt: string[] = r.facts?.tags ?? [];
+        const rl = `${r.key.split("|").slice(2).join("")}${r.facts?.label ?? ""}`.replace(/[^가-힣]/g, "");
+        const word = lk.length >= 1 && [...Array(Math.max(1, lk.length - 1)).keys()].some((i) => rl.includes(lk.slice(i, i + Math.min(2, lk.length))));
+        return (tags.length ? rt.some((t) => tags.includes(t)) : true) && word;
+      };
+      const dup = (same ?? []).find((r: any) => r.key !== `${kind}|chat|${label}` && overlap(r));
+      if (dup && dup.source !== "chat") continue;
+      const key = dup ? dup.key : `${kind}|chat|${label}`;
+      const { data: old } = await db.from("user_memory").select("source, evidence, facts").eq("user_id", user_id).eq("kind", kind).eq("key", key).maybeSingle();
       if (old && old.source !== "chat") continue;
       const dates = [...new Set([...(old?.evidence?.dates ?? []), today])].sort().slice(-12);
+      const allTags = [...new Set([...(old?.facts?.tags ?? []), ...tags])].slice(0, 3);
       const { error } = await db.from("user_memory").upsert({
-        user_id, kind, key, summary: String(it.summary).trim(), facts: { label, times: dates.length },
+        user_id, kind, key, summary: String(it.summary).trim(), facts: { label: old?.facts?.label ?? label, tags: allTags, times: dates.length },
         evidence: { dates, chat: true }, status: "active", source: "chat", engine: CENGINE, updated_at: new Date().toISOString(),
       }, { onConflict: "user_id,kind,key" });
       if (!error) saved.push(String(it.summary).trim());
