@@ -183,7 +183,7 @@ Deno.serve(async (req) => {
           await refreshMemory(db, user_id);
           const capped = await capMemory(db, user_id);
           console.log("MEMORY " + JSON.stringify({ rebuilt: r?.upserted ?? 0, causes: c, cares: { saved: k.saved, rejected: k.rejected }, capped }));
-        } catch (e) { console.log("MEMORY_ERR " + String(e)); }
+        } catch (e) { console.log("MEMORY_ERR " + String((e as any)?.code ?? (e as any)?.name ?? "error")); }
       })();
       try { (globalThis as any).EdgeRuntime?.waitUntil?.(job); } catch { /* 지원 안 하면 그냥 진행 */ }
     };

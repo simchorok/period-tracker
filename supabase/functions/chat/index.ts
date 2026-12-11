@@ -358,7 +358,7 @@ ${logLines.join("\n") || "- 최근 3일 기록 없음"}`;
       const tags = [...new Set((Array.isArray(it.tags) ? it.tags : []).map(String).filter((t: string) => MEM_TAGS.includes(t)))].slice(0, 2);
       // 중복 합치기: 같은 종류에 태그가 겹치고 이름표 낱말이 겹치는 기억이 있으면 새로 만들지 않음
       // (채팅 기억이면 그 행에 날짜만 더하고, 리포트·운영자 기억이면 이미 아는 것이라 건너뜀)
-      const { data: same } = await db.from("user_memory").select("key, source, summary, facts, evidence").eq("user_id", user_id).eq("kind", kind).eq("status", "active");
+      const { data: same } = await db.from("user_memory").select("key, source, summary, facts, evidence").eq("user_id", user_id).eq("kind", kind).eq("status", "active").eq("hidden_by_user", false);
       const lk = label.replace(/[^가-힣]/g, "");
       const overlap = (r: any) => {
         const rt: string[] = r.facts?.tags ?? [];
