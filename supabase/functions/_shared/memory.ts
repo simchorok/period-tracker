@@ -116,7 +116,7 @@ export async function capMemory(db: DB, user_id: string) {
     ...weak(rows.filter((r) => r.kind === "cause" && r.source !== "manual" && r.source !== "chat"), MEM_CAPS.cause),
     ...weak(rows.filter((r) => r.source === "chat" && r.kind !== "persona"), MEM_CAPS.chat),
   ];
-  const past = weak(rows.filter((r) => r.kind === "pattern" && r.status === "past"), MEM_CAPS.pastPattern);
+  const past = weak(rows.filter((r) => r.kind === "pattern" && r.status === "past" && r.source !== "manual"), MEM_CAPS.pastPattern);
   const ids = [...drop, ...past];
   if (ids.length) await db.from("user_memory").delete().eq("user_id", user_id).in("id", ids);
   return ids.length;
