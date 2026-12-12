@@ -1,16 +1,12 @@
-/* 달의 기록 — 외부 캘린더 일정 가져와 미리 알림 (기획서 K, 1단계: 아이폰 단축어)
-   - 단축어가 매일 캘린더 일정을 서버(calendar-ingest)로 보내면, 서버가 여행 같은 일정만 후보로 저장한다.
-   - 앱은 후보를 "이 일정 챙길까요?"로 묻고, [챙길게요]만 달력에 ✈️로 표시한다.
+/* 달의 기록 — 여행 일정 미리 알림 (기획서 K)
+   - 달력 탭 '✈ 여행 +'에서 여행을 직접 등록하면 달력에 ✈로 표시한다.
+   - 아이폰 캘린더 연결(단축어)은 2026-12-12 사용자 결정으로 뺐다 → 스토어 앱 때 캘린더 직접 읽기로.
+     (예전에 가져온 후보가 남아 있으면 "이 일정 챙길까요?"로 묻는 코드는 그대로 둔다)
    - 챙길 일정이 생리 예정일과 겹치면 출발 6주 전부터 상담 안내, 모든 일정은 1주 전부터 준비물 안내.
    - 의료 문구는 아래 고정 문구만 쓴다(약 이름·용량·복용법은 말하지 않음). */
 
-// 운영자가 만든 단축어의 iCloud 공유 링크. 비어 있으면 '준비 중'으로 보인다.
-const TRIP_SHORTCUT_URL = '';
-
 let _trips = [];          // trip_events 행
 let tripDaySet = new Set(); // 달력 ✈️ 표시용 날짜
-let _calLink = null;      // { connected, created_at, last_sync_at }
-let _calNewCode = '';     // 방금 만든 연결 코드(시트에서 한 번만 보여 줌)
 
 const TRIP_CONSULT_LEAD = 42; // 출발 6주 전부터 상담 안내
 const TRIP_PACK_LEAD = 7;     // 출발 1주 전부터 준비물
@@ -57,7 +53,6 @@ async function tripsInit() {
   }
   await _syncOverlaps();
   tripsRender();
-  calRenderRow();
 }
 
 // 챙길 일정의 겹침·상담 마감일을 서버에 맞춰 둔다(아침 알림이 이 값을 쓴다)
@@ -177,120 +172,6 @@ function tripsRender() {
   box.hidden = cards.length === 0;
 }
 
-/* ── 마이페이지: 아이폰 캘린더 연결 ── */
-async function _loadCalLink() {
-  const { data, error } = await sb.rpc('get_calendar_link');
-  if (error) throw error;
-  _calLink = (data && data[0]) || { connected: false };
-}
-
-function _fmtTime(iso) {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function _calStale() {
-  const l = _calLink;
-  if (!l || !l.connected) return false;
-  const base = l.last_sync_at || l.created_at;
-  return base && Date.now() - Date.parse(base) > 7 * 86400000;
-}
-
-async function calRenderRow() {
-  const sub = document.getElementById('calendar-row-sub');
-  if (!sub || !currentUser) return;
-  if (!_calLink) { try { await _loadCalLink(); } catch (_) { return; } }
-  sub.textContent = !_calLink.connected ? '꺼짐' : _calStale() ? '확인 필요' : '연결됨';
-}
-
-function _calSheetEl() {
-  let el = document.getElementById('cal-sheet');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'cal-sheet';
-    el.className = 'sheet-backdrop';
-    el.addEventListener('click', (e) => { if (e.target === el) calCloseSheet(); });
-    (document.querySelector('.app-shell') || document.getElementById('app-main') || document.body).appendChild(el);
-  }
-  return el;
-}
-function calCloseSheet() {
-  _calNewCode = '';
-  const el = document.getElementById('cal-sheet');
-  if (el) el.classList.remove('open');
-}
-
-function _shortcutSteps() {
-  const get = TRIP_SHORTCUT_URL
-    ? `<a class="btn solid" href="${TRIP_SHORTCUT_URL}" target="_blank" rel="noopener">단축어 받기</a>`
-    : '<div class="push-help">단축어 링크를 준비 중이에요.</div>';
-  return `<ol class="push-steps">
-      <li><span class="push-step-n">1</span><span>아래 <b>단축어 받기</b>를 눌러 단축어를 추가하고, 물어보면 <b>연결 코드</b>를 붙여 넣어요</span></li>
-      <li><span class="push-step-n">2</span><span>단축어 앱 <b>자동화 → 새로운 자동화 → 특정 시간</b>에서 매일 오전 9시, <b>즉시 실행</b>을 골라요</span></li>
-      <li><span class="push-step-n">3</span><span>실행할 단축어로 <b>달의 기록 일정 보내기</b>를 골라요</span></li>
-    </ol>
-    <div class="push-actions">${get}</div>`;
-}
-
-async function calOpenSheet() {
-  const el = _calSheetEl();
-  try { await _loadCalLink(); } catch (_) { showToast('잠시 뒤 다시 시도해 주세요'); return; }
-  const l = _calLink;
-  const grip = '<div class="sheet-grip"></div>';
-  let body = '';
-  if (_calNewCode) {
-    body = `<div class="sheet-sub">이 코드는 지금 한 번만 보여요. 단축어에 붙여 넣어 주세요.<br>잃어버리면 다시 만들면 돼요.</div>
-      <div class="cal-code">${escapeHtml(_calNewCode)}</div>
-      <div class="push-actions"><button class="btn solid" onclick="calCopyCode()">코드 복사하기</button></div>
-      ${_shortcutSteps()}`;
-  } else if (!l.connected) {
-    body = `<div class="sheet-sub">아이폰 캘린더의 여행 일정을 하루 한 번 가져와서,<br>출발 전에 미리 알려 드려요.</div>
-      <div class="push-help">여행이 아닌 일정은 저장하지 않아요. 우리 앱은 캘린더에 아무것도 쓰지 않아요.<br>아이폰 '단축어' 앱으로 연결해요.</div>
-      <div class="push-actions"><button class="btn solid" onclick="calCreateCode()">연결 코드 만들기</button></div>`;
-  } else {
-    const st = l.last_sync_at ? `마지막으로 받은 시간: ${_fmtTime(l.last_sync_at)}` : '아직 단축어가 일정을 보내지 않았어요.';
-    body = `<div class="sheet-sub">연결됨 · ${st}</div>
-      ${_calStale() ? '<div class="push-help">일주일 넘게 일정이 오지 않았어요. 단축어 앱의 자동화가 켜져 있는지 확인해 주세요.</div>' : ''}
-      ${_shortcutSteps()}
-      <div class="push-actions">
-        <button class="btn-line" onclick="calCreateCode()">연결 코드 다시 만들기</button>
-        <button class="btn-line danger" onclick="calDisconnect()">연결 끊기</button>
-      </div>`;
-  }
-  el.innerHTML = `<div class="sheet push-sheet">${grip}
-    <div class="sheet-title">아이폰 캘린더 연결</div>
-    ${body}
-    <button class="sheet-cancel" onclick="calCloseSheet()">닫기</button>
-  </div>`;
-  el.classList.add('open');
-}
-
-async function calCreateCode() {
-  if (_calLink && _calLink.connected && !confirm('새 코드를 만들면 지금 단축어의 코드는 더 이상 쓸 수 없어요. 만들까요?')) return;
-  const { data, error } = await sb.rpc('create_calendar_link');
-  if (error || !data) { showToast('코드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요'); return; }
-  _calNewCode = data;
-  await calOpenSheet();
-  calRenderRow();
-}
-
-async function calCopyCode() {
-  try { await navigator.clipboard.writeText(_calNewCode); showToast('코드를 복사했어요'); }
-  catch (_) { showToast('코드를 길게 눌러 복사해 주세요'); }
-}
-
-async function calDisconnect() {
-  if (!confirm('연결을 끊으면 가져온 일정과 예약된 알림이 모두 지워져요. 끊을까요?')) return;
-  const { error } = await sb.rpc('delete_calendar_link');
-  if (error) { showToast('잠시 뒤 다시 시도해 주세요'); return; }
-  _calLink = { connected: false };
-  _trips = [];
-  tripsRender();
-  calRenderRow();
-  calCloseSheet();
-  showToast('연결을 끊었어요. 단축어 앱의 자동화도 지워 주세요');
-}
-
 /* ── 앱에서 직접 여행 일정 등록 ── */
 function _tripSheetEl() {
   let el = document.getElementById('trip-sheet');
@@ -365,7 +246,7 @@ async function tripDelete(id) {
   tripOpenSheet();
 }
 
-function tripsOnSignOut() { _trips = []; tripDaySet = new Set(); _calLink = null; }
+function tripsOnSignOut() { _trips = []; tripDaySet = new Set(); }
 
 // 기록이 바뀌면(생리 시작일 저장 등) 예측이 달라지므로 겹침을 다시 계산한다
 let _tripSyncTimer = null;
