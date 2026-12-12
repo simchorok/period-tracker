@@ -1374,6 +1374,28 @@ html[data-mode="dark"] .consent-brand{color:#B9A8F0}
 .ch-av{width:28px; height:28px; flex:0 0 auto; border-radius:50%; background:var(--orb)}
 .ch-ai .ch-m{background:var(--surf); border:1px solid var(--surf-line); border-bottom-left-radius:6px; max-width:calc(80% + 10px)}
 .ch-me{align-self:flex-end; background:var(--strong); color:var(--on-strong); border-bottom-right-radius:6px}
+.ch-row{display:flex; flex-direction:column; gap:4px; border-radius:16px; transition:background .3s}
+.ch-row-me{align-items:flex-end}
+.ch-line{display:flex; align-items:center; gap:6px; justify-content:flex-end; width:100%}
+.ch-line .ch-me{max-width:80%}
+.ch-row.ch-flash{background:color-mix(in srgb, var(--accent) 12%, transparent)}
+.ch-q{display:flex; align-items:center; gap:7px; max-width:80%; padding:0 2px; border:0; background:none; font-size:11.5px; line-height:1.5; color:var(--t3); text-align:left; cursor:pointer}
+.ch-row-ai .ch-q{margin-left:36px}
+.ch-q i{width:2px; align-self:stretch; min-height:14px; border-radius:1px; background:var(--surf-line); flex:0 0 auto}
+.ch-rb{width:30px; height:30px; flex:0 0 auto; border-radius:50%; border:1px solid var(--surf-line); background:var(--surf-solid); color:var(--t2); display:grid; place-items:center; cursor:pointer; opacity:0; pointer-events:none; transition:opacity .15s}
+.ch-rb svg{width:15px; height:15px}
+.ch-row.show-rb .ch-rb{opacity:1; pointer-events:auto}
+@media (hover:hover){.ch-row:hover .ch-rb{opacity:1; pointer-events:auto}}
+.ch-ai .ch-rb{align-self:center}
+.ch-fail{align-self:flex-end; margin-top:-4px; border:0; background:none; padding:2px 4px; font-size:11.5px; color:var(--accent); cursor:pointer}
+.ch-reply{flex:0 0 auto; display:flex; align-items:center; gap:10px; margin:6px 16px 0; padding:8px 8px 8px 14px; border-radius:16px; background:var(--surf-solid); border:1px solid var(--surf-line)}
+.ch-reply[hidden]{display:none}
+.ch-reply>i{width:2px; height:28px; border-radius:1px; background:var(--accent); flex:0 0 auto}
+.ch-reply>div{flex:1; min-width:0; display:flex; flex-direction:column}
+.ch-reply b{font-weight:500; font-size:11px; color:var(--t2)}
+.ch-reply span{font-size:12px; color:var(--t3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ch-reply button{width:32px; height:32px; border:0; background:none; color:var(--t3); display:grid; place-items:center; cursor:pointer}
+.ch-reply button svg{width:16px; height:16px}
 .ch-mem{margin:-4px 0 0 36px; font-size:11.5px; color:var(--t3); display:flex; align-items:center; gap:5px}
 .ch-mem i{width:6px; height:6px; border-radius:50%; background:var(--accent); opacity:.7; flex:0 0 auto}
 .ch-typing{display:flex; gap:4px; padding:15px 16px}
