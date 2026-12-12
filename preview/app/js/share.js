@@ -647,7 +647,7 @@ function renderShareHtml(snap, opts) {
   const dateTxt = snap.date ? `${Number(snap.date.slice(5, 7))}월 ${Number(snap.date.slice(8, 10))}일` : '';
   const dateLine = !dateTxt ? '' : stale ? `<div class="sv-date stale">${dateTxt}의 상태예요 · 며칠 전 공유</div>` : `<div class="sv-date">${dateTxt} 기준</div>`;
   const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12h15M13.4 5.9l6.1 6.1-6.1 6.1"/></svg>';
-  const cta = preview ? '' : `<button class="sv-cta" onclick="leaveShareView()"><span class="sv-cta-orb" aria-hidden="true"></span><span class="sv-cta-t">나도 달의 기록 시작하기</span><span class="sv-cta-go" aria-hidden="true">${ARROW}</span></button>`;
+  const cta = preview ? '' : `<button class="sv-cta" onclick="leaveShareView()"><span class="sv-cta-t">나도 달의 기록 시작하기</span></button>`;
 
   const noteHtml = snap.note ? `<div class="sv-card sv-note"><div class="sv-k">${name}님이 남긴 한 마디</div><p class="sv-insight">${escapeHtml(snap.note)}</p></div>` : '';
   const lineHtml = snap.line && !stale
@@ -705,7 +705,7 @@ function renderShareView() {
           <div class="sv-err-t">공유 링크를 읽을 수 없어요</div>
           <div class="sv-err-s">링크가 조금 잘렸을 수 있어요.<br>보낸 사람에게 다시 공유를 부탁해주세요.</div>
         </div>
-        <button class="sv-cta" onclick="leaveShareView()"><span class="sv-cta-orb" aria-hidden="true"></span><span class="sv-cta-t">달의 기록 둘러보기</span><span class="sv-cta-go" aria-hidden="true">${ARROW}</span></button>
+        <button class="sv-cta" onclick="leaveShareView()"><span class="sv-cta-t">달의 기록 둘러보기</span></button>
       </div>`;
     view.hidden = false;
     return;

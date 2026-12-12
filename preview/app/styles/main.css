@@ -1212,16 +1212,14 @@ html[data-mode="dark"] :is(input,textarea)::placeholder{color:rgba(242,238,246,.
 
 /* ═══════════════ 공유 받은 화면 (라이트 · 계절 색) ═══════════════ */
 .share-view{position:fixed; inset:0; z-index:10000; overflow-y:auto; -webkit-overflow-scrolling:touch; color:#2A2540;
-  --sv-b1:#FBE0EC; --sv-b2:#FFEFF5; --sv-b3:#F1E4FA; --sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFE6F0 30%,#F8BCD5 62%,#D9C8FF 95%); --sv-k:#C9578F;
+  --sv-b1:#FBE0EC; --sv-b2:#FFEFF5; --sv-b3:#F1E4FA; --sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFE6F0 30%,#F8BCD5 62%,#D9C8FF 95%); --sv-k:#C9578F; --sv-cta:linear-gradient(100deg,#F8BCD5 0%,#E7C8F5 50%,#C9B6FF 100%);
   background:radial-gradient(70% 40% at 8% 4%, var(--sv-b1), rgba(0,0,0,0) 70%), radial-gradient(70% 35% at 100% 45%, var(--sv-b2), rgba(0,0,0,0) 70%), radial-gradient(70% 35% at 0% 90%, var(--sv-b3), rgba(0,0,0,0) 70%), #F6F3FA}
 .share-view[hidden]{display:none}
-.share-view[data-season="winter"]{--sv-b1:#9AAAE0;--sv-b2:#B9C5EC;--sv-b3:#A3B0E0;--sv-k:#2E3F8F;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#D3DEF8 28%,#7D93D6 62%,#2F4596 95%)}
-.share-view[data-season="winter"] .sv-shape{filter:saturate(1.7) brightness(.7) hue-rotate(6deg)}
-.share-view[data-season="spring"]{--sv-b1:#CDEDB4;--sv-b2:#FFEE96;--sv-b3:#C4EBC9;--sv-k:#3F7A2E;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFF4B0 25%,#C9EBA8 55%,#86CC8F 90%)}
+.share-view[data-season="winter"]{--sv-cta:linear-gradient(100deg,#A9C2F7 0%,#CBDDFB 50%,#E3D6FB 100%);--sv-b1:#DCE5FB;--sv-b2:#EAF1FF;--sv-b3:#E3E9F8;--sv-k:#5B76C4;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#EAF3FF 30%,#B9CFFA 65%,#8DA9EC 95%)}
+.share-view[data-season="spring"]{--sv-cta:linear-gradient(100deg,#A8DE8E 0%,#DDF29A 50%,#FFE48A 100%);--sv-b1:#CDEDB4;--sv-b2:#FFEE96;--sv-b3:#C4EBC9;--sv-k:#3F7A2E;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFF4B0 25%,#C9EBA8 55%,#86CC8F 90%)}
 .share-view[data-season="spring"] .sv-shape{filter:saturate(1.25) hue-rotate(-12deg)}
-.share-view[data-season="summer"]{--sv-b1:#FFE3D3;--sv-b2:#FFF0D2;--sv-b3:#FFDCCB;--sv-k:#C9663A;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFF0C2 28%,#FFC39E 60%,#FF8F6E 95%)}
-.share-view[data-season="autumn"]{--sv-b1:#D9C2EF;--sv-b2:#DDBE9C;--sv-b3:#CFB4E2;--sv-k:#6E4396;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#EBD2B8 28%,#B88A62 58%,#8A5CB8 95%)}
-.share-view[data-season="autumn"] .sv-shape{filter:sepia(.45) saturate(1.1) hue-rotate(-8deg) brightness(.82)}
+.share-view[data-season="summer"]{--sv-cta:linear-gradient(100deg,#FFB08E 0%,#FFCFA0 50%,#FFE6A8 100%);--sv-b1:#FFE3D3;--sv-b2:#FFF0D2;--sv-b3:#FFDCCB;--sv-k:#C9663A;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFF0C2 28%,#FFC39E 60%,#FF8F6E 95%)}
+.share-view[data-season="autumn"]{--sv-cta:linear-gradient(100deg,#F4B8CC 0%,#DDB3EC 50%,#B998EC 100%);--sv-b1:#EEDFFA;--sv-b2:#FBE1EC;--sv-b3:#FFE7DA;--sv-k:#9358C4;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFE6DA 28%,#F2B6CF 58%,#B98AE6 95%)}
 .sv-inner{max-width:420px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 20px calc(36px + env(safe-area-inset-bottom))}
 .sv-brand{text-align:center; font-family:var(--serif); font-size:17px; color:var(--sv-k)}
 .sv-hero{position:relative; height:250px; overflow:visible}
@@ -1241,10 +1239,10 @@ html[data-mode="dark"] :is(input,textarea)::placeholder{color:rgba(242,238,246,.
 .sv-care-orb{width:34px; height:34px; flex:0 0 auto; border-radius:50%; background:var(--sv-orb)}
 .sv-care-t{font-size:14.5px; font-weight:600}
 .sv-care-x{font-size:13.5px; line-height:1.65; color:#5E5874; margin-top:4px}
-.sv-cta{display:flex; align-items:center; gap:12px; width:100%; height:60px; margin-top:26px; padding:0 8px; border-radius:999px; cursor:pointer; text-align:left;
-  background:rgba(255,255,255,.9); border:1px solid #fff; box-shadow:0 12px 30px rgba(130,110,180,.2); color:#2A2540}
+.sv-cta{display:flex; align-items:center; justify-content:center; width:100%; height:58px; margin-top:26px; padding:0 20px; border-radius:999px; cursor:pointer; border:0;
+  background:var(--sv-cta); box-shadow:0 12px 30px rgba(130,110,180,.25); color:#2A2540}
 .sv-cta-orb{width:44px; height:44px; border-radius:50%; flex:0 0 auto; background:var(--sv-orb)}
-.sv-cta-t{flex:1; font-size:16px; font-weight:600}
+.sv-cta-t{font-size:16px; font-weight:600}
 .sv-cta-go{width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:#2A2540; color:#fff}
 .sv-cta-go svg{width:18px; height:18px}
 .sv-foot{text-align:center; font-size:12.5px; color:#8A84A0; margin-top:14px}
