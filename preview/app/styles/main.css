@@ -1215,10 +1215,13 @@ html[data-mode="dark"] :is(input,textarea)::placeholder{color:rgba(242,238,246,.
   --sv-b1:#FBE0EC; --sv-b2:#FFEFF5; --sv-b3:#F1E4FA; --sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFE6F0 30%,#F8BCD5 62%,#D9C8FF 95%); --sv-k:#C9578F;
   background:radial-gradient(70% 40% at 8% 4%, var(--sv-b1), rgba(0,0,0,0) 70%), radial-gradient(70% 35% at 100% 45%, var(--sv-b2), rgba(0,0,0,0) 70%), radial-gradient(70% 35% at 0% 90%, var(--sv-b3), rgba(0,0,0,0) 70%), #F6F3FA}
 .share-view[hidden]{display:none}
-.share-view[data-season="winter"]{--sv-b1:#DCE5FB;--sv-b2:#EAF1FF;--sv-b3:#E3E9F8;--sv-k:#5B76C4;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#EAF3FF 30%,#B9CFFA 65%,#8DA9EC 95%)}
-.share-view[data-season="spring"]{--sv-b1:#E3D9FA;--sv-b2:#D9F2E3;--sv-b3:#FFF0C9;--sv-k:#6B5FA8;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFF2B8 25%,#BDEBD2 55%,#C8B6FF 90%)}
+.share-view[data-season="winter"]{--sv-b1:#9AAAE0;--sv-b2:#B9C5EC;--sv-b3:#A3B0E0;--sv-k:#2E3F8F;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#D3DEF8 28%,#7D93D6 62%,#2F4596 95%)}
+.share-view[data-season="winter"] .sv-shape{filter:saturate(1.7) brightness(.7) hue-rotate(6deg)}
+.share-view[data-season="spring"]{--sv-b1:#CDEDB4;--sv-b2:#FFEE96;--sv-b3:#C4EBC9;--sv-k:#3F7A2E;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFF4B0 25%,#C9EBA8 55%,#86CC8F 90%)}
+.share-view[data-season="spring"] .sv-shape{filter:saturate(1.25) hue-rotate(-12deg)}
 .share-view[data-season="summer"]{--sv-b1:#FFE3D3;--sv-b2:#FFF0D2;--sv-b3:#FFDCCB;--sv-k:#C9663A;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFF0C2 28%,#FFC39E 60%,#FF8F6E 95%)}
-.share-view[data-season="autumn"]{--sv-b1:#EEDFFA;--sv-b2:#FBE1EC;--sv-b3:#FFE7DA;--sv-k:#9358C4;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#FFE6DA 28%,#F2B6CF 58%,#B98AE6 95%)}
+.share-view[data-season="autumn"]{--sv-b1:#D9C2EF;--sv-b2:#DDBE9C;--sv-b3:#CFB4E2;--sv-k:#6E4396;--sv-orb:radial-gradient(circle at 35% 30%,#FFFFFF,#EBD2B8 28%,#B88A62 58%,#8A5CB8 95%)}
+.share-view[data-season="autumn"] .sv-shape{filter:sepia(.45) saturate(1.1) hue-rotate(-8deg) brightness(.82)}
 .sv-inner{max-width:420px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 20px calc(36px + env(safe-area-inset-bottom))}
 .sv-brand{text-align:center; font-family:var(--serif); font-size:17px; color:var(--sv-k)}
 .sv-hero{position:relative; height:250px; overflow:visible}
