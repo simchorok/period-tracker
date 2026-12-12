@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261212share7trip">
+<link rel="stylesheet" href="styles/main.css?v=20261213home">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -202,42 +202,30 @@
         <div class="h-hero">
           <img class="h-shape" id="hero-shape" src="assets/season/light-none.webp?v=20261202a" alt="" decoding="async">
           <div class="h-text">
-            <div class="h-date" id="hero-date"></div>
             <h1 class="h-season" id="hero-title">기록을<br>시작해보세요</h1>
-            <p class="h-next" id="hero-next"></p>
+            <p class="h-dday" id="hero-dday" hidden></p>
           </div>
+          <button class="h-share-ic" id="home-share" onclick="shareTodayStatus()" aria-label="오늘 상태 공유" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
         </div>
 
         <div class="h-prog" id="cycle-progress"></div>
 
-        <button class="h-cta" onclick="openRecordSheet()">
-          <span class="h-cta-orb" aria-hidden="true"></span>
-          <span class="h-cta-t">오늘 기록하기</span>
-          <span class="h-cta-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12h15M13.4 5.9l6.1 6.1-6.1 6.1"/></svg></span>
-        </button>
-
-        <div class="trip-cards" id="trip-cards" hidden></div>
+        <!-- 날짜 줄: 오늘이 가운데, 좌우로 밀어 지난 날짜 보기, 날짜를 누르면 그날 기록 -->
+        <div class="h-week" id="week-strip" aria-label="날짜">
+          <div class="wk-head"><b id="week-month"></b></div>
+          <div class="wk-scroll" id="week-scroll"></div>
+        </div>
 
         <div class="h-insight" id="insight-card" hidden>
           <div class="h-ins-k"><span class="h-ins-orb" aria-hidden="true"></span>오늘의 예보</div>
           <div id="insight-body"></div>
+          <div id="trip-line"></div>
         </div>
 
-        <div class="h-week" id="week-strip" aria-label="이번 주"></div>
-
-        <div class="h-metrics" id="home-card">
-          <div class="h-metric"><span class="gm-val" id="fc-avg">—</span><span class="gm-label">평균 주기</span></div>
-          <div class="h-metric"><span class="gm-val" id="fc-count">—</span><span class="gm-label">기록 횟수</span></div>
-          <div class="h-metric"><span class="gm-val" id="fc-last">—</span><span class="gm-label">마지막 기록</span></div>
-        </div>
-
+        <!-- 배란·가임기: '지금 내 목표'가 임신 준비인 사람에게만 -->
         <div class="h-info" id="home-info" hidden>
           <div class="h-info-card"><span class="h-info-k"><i></i>배란 예상일</span><span class="h-info-v" id="home-ov">—</span></div>
           <div class="h-info-card"><span class="h-info-k"><i></i>가임기</span><span class="h-info-v" id="home-fertile">—</span></div>
-        </div>
-
-        <div class="h-q-row">
-          <button class="h-share" id="home-share" onclick="shareTodayStatus()" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg><span>오늘 상태 공유</span></button>
         </div>
       </section>
 
@@ -532,10 +520,10 @@
   <div class="sheet-backdrop" id="record-sheet" onclick="closeRecordSheetOutside(event)">
     <div class="sheet">
       <div class="sheet-grip"></div>
-      <div class="sheet-title">오늘 남길 기록</div>
+      <div class="sheet-title" id="record-sheet-title">오늘 남길 기록</div>
       <div class="sheet-sub">가볍게 한 가지만 남겨도 달이 이어서 읽어요</div>
       <div class="sheet-list">
-        <button class="sheet-row" onclick="closeRecordSheet();openLogModal()">
+        <button class="sheet-row" onclick="closeRecordSheet();openLogModal(recordSheetDate)">
           <span class="sheet-row-mark"></span>
           <span class="sheet-row-body">
             <span class="sheet-row-title">오늘의 상태</span>
@@ -543,7 +531,7 @@
           </span>
           <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
         </button>
-        <button class="sheet-row" onclick="closeRecordSheet();openModal()">
+        <button class="sheet-row" onclick="closeRecordSheet();openModal(undefined, recordSheetDate)">
           <span class="sheet-row-mark coral"></span>
           <span class="sheet-row-body">
             <span class="sheet-row-title">생리 기간</span>
@@ -848,17 +836,17 @@
 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="js/config.js?v=20261205"></script>
-<script defer src="js/auth.js?v=20261212trip"></script>
-<script defer src="js/records.js?v=20261209p1"></script>
+<script defer src="js/auth.js?v=20261213home"></script>
+<script defer src="js/records.js?v=20261213home"></script>
 <script defer src="js/question-loader.js?v=20261209b"></script>
-<script defer src="js/questions.js?v=20261209b"></script>
-<script defer src="js/theme.js?v=20261129c"></script>
-<script defer src="js/ui.js?v=20261212c"></script>
+<script defer src="js/questions.js?v=20261213home"></script>
+<script defer src="js/theme.js?v=20261213home"></script>
+<script defer src="js/ui.js?v=20261213home"></script>
 <script defer src="js/chat.js?v=20261209c"></script>
 <script defer src="js/report.js?v=20261206b"></script>
 <script defer src="js/share.js?v=20261212share7"></script>
 <script defer src="js/push.js?v=20261209p1"></script>
-<script defer src="js/trips.js?v=20261212c"></script>
+<script defer src="js/trips.js?v=20261213home"></script>
 <script defer src="js/app.js?v=20261209p1"></script>
 <div class="share-view" id="share-view" hidden></div>
 </body>

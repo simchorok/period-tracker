@@ -102,74 +102,108 @@ function tripsRender() {
   }
   if (document.getElementById('tab-calendar')?.classList.contains('active') && typeof renderCalendar === 'function') renderCalendar();
 
-  const box = document.getElementById('trip-cards');
-  if (!box) return;
-  const today = getTodayStr();
-  const records = loadRecords();
-  const uncertain = records.length < 4;
-  const cards = [];
+  // 홈: 여행은 따로 카드 없이 오늘의 예보 안 한 줄(작업 기획서 Q). 누르면 여행 시트
+  const line = document.getElementById('trip-line');
+  if (!line) return;
+  _tripItems = _tripActiveItems();
+  if (!_tripItems.length) { line.innerHTML = ''; if (typeof insightSync === 'function') insightSync(); return; }
+  const it = _tripItems[0];
+  const more = _tripItems.length > 1 ? ` 외 ${_tripItems.length - 1}건` : '';
+  line.innerHTML = `<button type="button" class="ins-trip" onclick="tripOpenDetail(0)">
+      <span class="ins-trip-ic" aria-hidden="true">${TRIP_PLANE}</span>
+      <span class="ins-trip-tx"><span class="ins-trip-t">${it.lineT}${more}</span><span class="ins-trip-s">${it.lineS}</span></span>
+      <svg class="ins-trip-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>`;
+  if (typeof insightSync === 'function') insightSync();
+}
 
+const TRIP_PLANE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5L3 11l1.5-1.5 8 1 4-4c.8-.8 2.2-.8 3 0s.8 2.2 0 3l-4 4 1 8L15 23l-2.5-7.5-3 3V21L8 22.5l-1-3.5-3.5-1L5 16.5h2l3-3z"/></svg>';
+const TRIP_TELL = [
+  '담배를 피우는지 (특히 35세 이상)',
+  '혈전·뇌졸중·심장질환을 앓았거나 가족 중에 있는지',
+  '편두통, 고혈압, 간 질환이 있는지',
+  '지금 먹는 약 (항생제·뇌전증약·세인트존스워트 등은 영향을 줄 수 있어요)',
+  '수유 중이거나 최근·곧 수술이 있는지',
+  '장거리 비행이 있는지',
+  '이미 피임약을 먹고 있다면 그 약으로 조절할 수 있는지',
+];
+let _tripItems = [];
+
+// 지금 알려 줄 여행: 캘린더에서 찾은 일정(확인 대기) · 상담(겹칠 때, 출발 6주 전부터) · 준비물(출발 1주 전부터)
+function _tripActiveItems() {
+  const today = getTodayStr();
+  const out = [];
   for (const t of _trips) {
     const title = escapeHtml(t.title || '여행');
     if (t.status === 'pending') {
-      if (cards.length >= 3) continue;
-      cards.push(`<div class="h-insight trip-card">
-        <div class="h-ins-k">✈️ 캘린더에서 찾은 일정</div>
-        <div class="trip-t">${title}</div>
-        <div class="trip-d">${_range(t)}</div>
-        <p class="trip-p">이 일정 챙길까요? 생리 예정일과 겹치는지 보고 미리 알려 드릴게요.</p>
-        <div class="trip-actions">
-          <button class="btn solid" onclick="tripAnswer(${t.id}, 'kept')">챙길게요</button>
-          <button class="sheet-cancel" onclick="tripAnswer(${t.id}, 'dismissed')">아니요</button>
-        </div>
-      </div>`);
+      out.push({ t, pending: true, lineT: `${title} · ${_md(t.start_date)}부터`, lineS: '캘린더에서 찾은 일정이에요. 챙길까요?' });
       continue;
     }
     if (t.status !== 'kept' || t.start_date <= today) continue;
     const left = _daysBetween(today, t.start_date);
     const overlaps = t.overlap === 'yes' || t.overlap === 'maybe';
+    const consult = overlaps && left <= TRIP_CONSULT_LEAD && !localStorage.getItem(_hideKey(t.id, 'consult'));
+    const pack = left <= TRIP_PACK_LEAD && !localStorage.getItem(_hideKey(t.id, 'pack'));
+    if (!consult && !pack) continue;
+    const head = t.overlap === 'yes' ? '생리 예정일과 겹쳐요' : '생리 예정일과 겹칠 수 있어요';
+    out.push({ t, consult, pack, overlaps, left, head,
+      lineT: `${title} · ${_md(t.start_date)}부터`,
+      lineS: consult ? head : `출발 ${left}일 전 · 챙길 것을 확인해요` });
+  }
+  return out.slice(0, 3);
+}
 
-    // 상담 안내: 겹칠 때, 출발 6주 전부터
-    if (overlaps && left <= TRIP_CONSULT_LEAD && !localStorage.getItem(_hideKey(t.id, 'consult'))) {
-      const head = t.overlap === 'yes' ? '생리 예정일과 겹쳐요' : '생리 예정일과 겹칠 수 있어요';
-      const by = t.consult_by && t.consult_by >= today
-        ? `미루고 싶다면 <b>${_md(t.consult_by)}까지</b> 약사·의사와 상담해 보세요.`
-        : '상담할 시간이 짧아요. 미루고 싶다면 가까운 약국·병원에 먼저 물어보세요.';
-      cards.push(`<div class="h-insight trip-card">
-        <div class="h-ins-k">✈️ ${title} · ${_range(t)}</div>
-        <div class="trip-t">${head}</div>
-        <p class="trip-p">${by}${uncertain ? '<br><span class="trip-note">기록이 적어서 예측이 아직 흔들려요.</span>' : ''}</p>
-        <details class="trip-more"><summary>상담할 때 꼭 말하세요</summary>
-          <ul>
-            <li>담배를 피우는지 (특히 35세 이상)</li>
-            <li>혈전·뇌졸중·심장질환을 앓았거나 가족 중에 있는지</li>
-            <li>편두통, 고혈압, 간 질환이 있는지</li>
-            <li>지금 먹는 약 (항생제·뇌전증약·세인트존스워트 등은 영향을 줄 수 있어요)</li>
-            <li>수유 중이거나 최근·곧 수술이 있는지</li>
-            <li>장거리 비행이 있는지</li>
-            <li>이미 피임약을 먹고 있다면 그 약으로 조절할 수 있는지</li>
-          </ul>
-        </details>
-        <p class="trip-disc">달의 기록은 의료 조언을 하지 않아요. 약은 반드시 약사·의사와 상담한 뒤 결정하세요.</p>
-        <div class="trip-actions"><button class="sheet-cancel" onclick="tripHideStage(${t.id}, 'consult')">확인했어요</button></div>
-      </div>`);
+// 여행 시트: 한 여행씩, 여러 개면 다음 여행으로 넘김
+function tripOpenDetail(i) {
+  const it = _tripItems[i];
+  if (!it) { tripCloseSheet(); return; }
+  const t = it.t;
+  const el = _tripSheetEl();
+  const today = getTodayStr();
+  const title = escapeHtml(t.title || '여행');
+  const dots = _tripItems.length > 1 ? `<div class="ts-dots">${_tripItems.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  const head = `<div class="ts-head"><span class="ts-ic" aria-hidden="true">${TRIP_PLANE}</span>
+      <div><div class="ts-t">${title}</div><div class="ts-d">${_range(t)}${it.left ? ` · 출발 ${it.left}일 전` : ''}</div></div></div>`;
+  let body = '', btns = '';
+  if (it.pending) {
+    body = `<p class="ts-p" style="margin-top:16px">이 일정 챙길까요? 생리 예정일과 겹치는지 보고 미리 알려 드릴게요.</p>`;
+    btns = `<button class="ts-ghost" onclick="tripAnswer(${t.id}, 'dismissed');tripNext(${i})">아니요</button><button class="ts-solid" onclick="tripAnswer(${t.id}, 'kept');tripNext(${i})">챙길게요</button>`;
+  } else {
+    const uncertain = loadRecords().length < 4;
+    if (it.overlaps) body += `<span class="ts-badge"><i></i>${it.head}</span>`;
+    if (it.consult) {
+      const by = t.consult_by && t.consult_by >= today;
+      body += `<div class="ts-sec"><div class="ts-k">미루고 싶다면</div>
+        <div class="ts-h">${by ? `${_md(t.consult_by)}까지 약사·의사와 상담해 보세요` : '상담할 시간이 짧아요'}</div>
+        <p class="ts-p">${by ? '생리를 미루는 약은 보통 예정일 며칠 전부터 먹어야 해서, 미리 물어보는 게 좋아요.' : '미루고 싶다면 가까운 약국·병원에 먼저 물어보세요.'}${uncertain ? '<br><span class="trip-note">기록이 적어서 예측이 아직 흔들려요.</span>' : ''}</p>
+        <details class="ts-more"><summary>상담할 때 꼭 말할 것 ${TRIP_TELL.length}가지</summary><ul>${TRIP_TELL.map(x => `<li>${x}</li>`).join('')}</ul></details>
+      </div>`;
     }
-
-    // 준비물: 모든 챙길 일정, 출발 1주 전부터
-    if (left <= TRIP_PACK_LEAD && !localStorage.getItem(_hideKey(t.id, 'pack'))) {
-      const items = overlaps
+    if (it.pack) {
+      const items = it.overlaps
         ? ['생리용품 넉넉히', '평소 먹는 진통제', '여분 속옷·위생용품', '상비약 (소화제·밴드)', '충전기·보조배터리']
         : ['여분 속옷·위생용품', '상비약 (소화제·밴드·진통제)', '생리용품 조금 (혹시 모르니까)', '충전기·보조배터리'];
-      cards.push(`<div class="h-insight trip-card">
-        <div class="h-ins-k">✈️ ${title} · 출발 ${left}일 전</div>
-        <div class="trip-t">챙길 것</div>
-        <ul class="trip-list">${items.map((i) => `<li>${i}</li>`).join('')}</ul>
-        <div class="trip-actions"><button class="sheet-cancel" onclick="tripHideStage(${t.id}, 'pack')">다 챙겼어요</button></div>
-      </div>`);
+      body += `<div class="ts-sec"><div class="ts-k">챙길 것</div><ul class="ts-list">${items.map(x => `<li><i></i>${x}</li>`).join('')}</ul></div>`;
     }
+    if (it.consult) body += `<p class="ts-disc">달의 기록은 의료 조언을 하지 않아요. 약은 반드시 약사·의사와 상담한 뒤 결정하세요.</p>`;
+    const stage = it.pack ? 'pack' : 'consult';
+    const done = it.pack ? '다 챙겼어요' : '확인했어요';
+    btns = `<button class="ts-ghost" onclick="tripNext(${i})">닫기</button><button class="ts-solid" onclick="tripDone(${i}, '${stage}')">${done}</button>`;
   }
-  box.innerHTML = cards.join('');
-  box.hidden = cards.length === 0;
+  el.innerHTML = `<div class="sheet ts-sheet"><div class="sheet-grip"></div>${head}${body}<div class="ts-btns">${btns}</div>${dots}</div>`;
+  el.classList.add('open');
+}
+function tripNext(i) {
+  if (i + 1 < _tripItems.length) tripOpenDetail(i + 1); else tripCloseSheet();
+}
+// 확인했어요/다 챙겼어요: 그 단계를 숨김. 준비물 단계에서 누르면 상담 안내도 함께 끝낸 것으로 본다
+function tripDone(i, stage) {
+  const it = _tripItems[i];
+  if (!it) return;
+  if (stage === 'pack' && it.consult) localStorage.setItem(_hideKey(it.t.id, 'consult'), '1');
+  const rest = _tripItems.length - i - 1;
+  tripHideStage(it.t.id, stage);
+  if (rest > 0) tripOpenDetail(_tripItems.length - rest); else tripCloseSheet();
 }
 
 /* ── 앱에서 직접 여행 일정 등록 ── */
@@ -246,7 +280,7 @@ async function tripDelete(id) {
   tripOpenSheet();
 }
 
-function tripsOnSignOut() { _trips = []; tripDaySet = new Set(); }
+function tripsOnSignOut() { _trips = []; _tripItems = []; tripDaySet = new Set(); const l = document.getElementById('trip-line'); if (l) l.innerHTML = ''; }
 
 // 기록이 바뀌면(생리 시작일 저장 등) 예측이 달라지므로 겹침을 다시 계산한다
 let _tripSyncTimer = null;
