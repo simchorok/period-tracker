@@ -114,7 +114,7 @@ export async function capMemory(db: DB, user_id: string) {
     xs.map((r) => ({ id: r.id, s: memScore(r, {}) })).sort((a, b) => a.s - b.s).slice(0, Math.max(0, xs.length - cap)).map((x) => x.id);
   const drop = [
     ...weak(rows.filter((r) => r.kind === "cause" && r.source !== "manual" && r.source !== "chat"), MEM_CAPS.cause),
-    ...weak(rows.filter((r) => r.source === "chat" && r.kind !== "persona"), MEM_CAPS.chat),
+    ...weak(rows.filter((r) => r.source === "chat" && !["persona", "goal", "style"].includes(r.kind)), MEM_CAPS.chat), // 말투·목표·대화 결은 상한에서 뺌
   ];
   const past = weak(rows.filter((r) => r.kind === "pattern" && r.status === "past" && r.source !== "manual"), MEM_CAPS.pastPattern);
   const ids = [...drop, ...past];

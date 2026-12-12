@@ -150,7 +150,8 @@ function _chatPaint() {
   wrap.innerHTML = '<div class="ch-day">오늘</div>' + items.map(m => {
     const body = esc(m.content).replace(/\n/g, '<br>');
     if (m.role === 'user') return `<div class="ch-row ch-row-me" data-id="${m.id}">${quote(m)}<div class="ch-line">${replyBtn(m)}<div class="ch-m ch-me">${body}</div></div></div>`;
-    const memo = (m.saved || []).map(s => `<div class="ch-mem"><i></i>기억해 둘게요 · ${esc(s)}</div>`).join('');
+    const memo = (m.saved || []).map(s => `<div class="ch-mem"><i></i>기억해 둘게요 · ${esc(s)}</div>`).join('')
+      + (m.learned || []).map(s => `<div class="ch-mem ch-learn"><i></i>알게 됐어요 · ${esc(s)}</div>`).join('');
     return `<div class="ch-row ch-row-ai" data-id="${m.id}">${quote(m)}<div class="ch-ai"><span class="ch-av" aria-hidden="true"></span><div class="ch-m">${body}</div>${replyBtn(m)}</div></div>${memo}`;
   }).join('')
     + (_chat.failed && last && last.role === 'user' ? '<button type="button" class="ch-fail" onclick="chatRetry()">보내지 못했어요 · 다시 보내기</button>' : '')
@@ -246,16 +247,21 @@ async function _chatFlush() {
     const ids = new Set(_chat.msgs.map(m => m.id));
     let lastAi = null;
     for (const r of replies.slice(0, 2)) {
-      lastAi = { id: _chatId(), role: 'assistant', content: String(r.text || ''), saved: Array.isArray(d.saved) ? d.saved.slice(0, 2) : [] };
+      lastAi = { id: _chatId(), role: 'assistant', content: String(r.text || '') };
       if (r.reply_to && ids.has(r.reply_to)) lastAi.reply_to = r.reply_to;
       _chat.msgs.push(lastAi);
+    }
+    // '기억해 둘게요'(목표 포함)·'알게 됐어요'는 마지막 말풍선 아래에 한 번만
+    if (lastAi) {
+      lastAi.saved = Array.isArray(d.saved) ? d.saved.slice(0, 3).map(String) : [];
+      lastAi.learned = Array.isArray(d.learned) ? d.learned.slice(0, 1).map(String) : [];
     }
     if (d.persona_changed) _chatCall({ action: 'status' }).then(s => { _chat.persona = s.persona || _chat.persona; }).catch(() => {});
     // 화면에 확정된 대답의 기억만 저장
     if (d.keep && Array.isArray(d.keep.items) && lastAi) {
       const target = lastAi;
       _chatCall({ action: 'keep', items: d.keep.items, sig: d.keep.sig }).then(k => {
-        if (k && Array.isArray(k.saved) && k.saved.length) { target.saved = k.saved.slice(0, 2); _chatSave(); _chatPaint(); }
+        if (k && Array.isArray(k.saved) && k.saved.length) { target.saved = [...(target.saved || []), ...k.saved.slice(0, 2)].slice(0, 4); _chatSave(); _chatPaint(); }
       }).catch(() => {});
     }
   } catch (e) {
@@ -313,4 +319,33 @@ function _chatBindRows(wrap) {
     bubble.addEventListener('touchend', () => clearTimeout(t));
     bubble.addEventListener('contextmenu', e => { if (window.matchMedia('(pointer:coarse)').matches) e.preventDefault(); });
   });
+}
+
+// ── 마이 탭: 지금 내 목표 (작업 기획서 P) — 달이 대화에서 알게 된 목표를 보고 끄기만 ──
+async function myGoalLoad() {
+  const box = document.getElementById('my-goal');
+  if (!box || typeof currentUser === 'undefined' || !currentUser) return;
+  try {
+    const d = await sb.functions.invoke('chat', { body: { user_id: currentUser.id, action: 'status' } });
+    if (d.error) throw d.error;
+    _myGoalPaint(Array.isArray(d.data && d.data.goals) ? d.data.goals : []);
+  } catch (_) { box.hidden = true; }
+}
+function _myGoalPaint(goals) {
+  const box = document.getElementById('my-goal');
+  const list = document.getElementById('my-goal-list');
+  if (!box || !list) return;
+  box.hidden = false;
+  const esc = escapeHtml;
+  list.innerHTML = goals.length
+    ? goals.map((g, i) => `<div class="goal-row"><div><b>${esc(g.goal)}</b>${g.note ? `<span>${esc(g.note)}</span>` : ''}</div><button type="button" class="goal-off" data-i="${i}">끄기</button></div>`).join('')
+    : '<p class="goal-empty">달과 이야기하다가 "다이어트 중이야"처럼 말하면, 달이 알아듣고 여기에 남겨 둬요.</p>';
+  list.querySelectorAll('.goal-off').forEach(b => b.addEventListener('click', () => myGoalOff(goals[Number(b.dataset.i)].goal)));
+}
+async function myGoalOff(goal) {
+  try {
+    const d = await sb.functions.invoke('chat', { body: { user_id: currentUser.id, action: 'goal_off', goal } });
+    if (d.error) throw d.error;
+    _myGoalPaint(Array.isArray(d.data && d.data.goals) ? d.data.goals : []);
+  } catch (_) {}
 }
