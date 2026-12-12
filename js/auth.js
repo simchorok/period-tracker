@@ -44,6 +44,7 @@ async function signInWithKakao() {
 async function signOut() {
   if (typeof pushOnSignOut === 'function') await pushOnSignOut();
   if (typeof tripsOnSignOut === 'function') tripsOnSignOut();
+  if (typeof questionCacheClear === 'function') questionCacheClear();
   await sb.auth.signOut();
   currentUser = null;
   showLoginScreen();

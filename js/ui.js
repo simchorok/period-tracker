@@ -178,7 +178,7 @@ async function updateStatus() {
   const records = loadRecords();
   const todayStr = getTodayStr();
   const heroEl = document.getElementById('hero-title');
-  const nextEl = document.getElementById('hero-next');
+  const ddayEl = document.getElementById('hero-dday');
   const hintEl = document.getElementById('hint-text');
   const noteEl = document.getElementById('phase-note');
   const cardEl = document.getElementById('home-card');
@@ -187,7 +187,7 @@ async function updateStatus() {
   if (!records.length) {
     renderOrbit({ cycle: 28, day: 0, phaseKey: null });
     if (heroEl) heroEl.innerHTML = '기록을<br>시작해보세요';
-    if (nextEl) nextEl.textContent = '';
+    if (ddayEl) { ddayEl.hidden = true; ddayEl.innerHTML = ''; }
     if (typeof setSeason === 'function') setSeason('none');
     if (typeof renderCycleProgress === 'function') renderCycleProgress(0, 28);
     if (hintEl) hintEl.textContent = '기록을 시작해보세요';
@@ -210,14 +210,16 @@ async function updateStatus() {
 
     // 히어로: 전문 용어 대신 계절 이름만 크게
     if (heroEl) heroEl.textContent = phase.season;
-    if (nextEl) {
-      if (diff === null) nextEl.textContent = '';
-      else if (diff > 0) {
-        const [, nm, nd] = pred.nextStart.split('-');
-        nextEl.innerHTML = `<span class="h-next-k">다음 생리</span><span class="h-next-d">${parseInt(nm, 10)}월 ${parseInt(nd, 10)}일</span><span class="h-next-left">${diff}일 남았어요</span>`;
-      }
-      else if (diff === 0) nextEl.textContent = '오늘이 예상 시작일이에요';
-      else nextEl.textContent = `예정일에서 ${Math.abs(diff)}일 지났어요`;
+    // 히어로 D-day (작업 기획서 Q): 생리 중이면 'N일째', 아니면 예정일까지 남은 날
+    if (ddayEl) {
+      let k = '', v = '';
+      if (inPeriod) { k = '생리'; v = `${dayOfCycle}일째`; }
+      else if (diff === null) { k = ''; v = ''; }
+      else if (diff > 0) { k = '생리까지'; v = `D-${diff}`; }
+      else if (diff === 0) { k = '생리'; v = '예정일'; }
+      else { k = '예정일에서'; v = `${Math.abs(diff)}일 지남`; }
+      ddayEl.innerHTML = v ? `<span class="h-dday-k">${k}</span><span class="h-dday-v">${v}</span>` : '';
+      ddayEl.hidden = !v;
     }
     if (typeof setSeason === 'function') setSeason(phaseKey);
     if (typeof renderCycleProgress === 'function') renderCycleProgress(dayOfCycle, cycle, pd);
@@ -620,7 +622,16 @@ function closeMenuSheetOutside(e) {
 }
 
 /* ── 기록 선택 시트 ── */
-function openRecordSheet() {
+// 날짜 줄에서 고른 날(없으면 오늘)을 기록한다
+let recordSheetDate = null;
+function openRecordSheet(ds) {
+  const today = getTodayStr();
+  recordSheetDate = (typeof ds === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ds) && ds <= today) ? ds : today;
+  const t = document.getElementById('record-sheet-title');
+  if (t) {
+    if (recordSheetDate === today) t.textContent = '오늘 남길 기록';
+    else { const [, m, d] = recordSheetDate.split('-'); t.textContent = `${Number(m)}월 ${Number(d)}일 기록`; }
+  }
   document.getElementById('record-sheet').classList.add('open');
 }
 function closeRecordSheet() {
