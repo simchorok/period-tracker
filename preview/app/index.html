@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261212share1">
+<link rel="stylesheet" href="styles/main.css?v=20261212trip2">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -216,6 +216,8 @@
           <span class="h-cta-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12h15M13.4 5.9l6.1 6.1-6.1 6.1"/></svg></span>
         </button>
 
+        <div class="trip-cards" id="trip-cards" hidden></div>
+
         <div class="h-insight" id="insight-card" hidden>
           <div class="h-ins-k"><span class="h-ins-orb" aria-hidden="true"></span>오늘의 예보</div>
           <div id="insight-body"></div>
@@ -252,6 +254,7 @@
             <div class="legend-item"><span class="lg-dot ovulation"></span>배란일</div>
             <div class="legend-item"><span class="lg-dot fertile"></span>가임기</div>
           </div>
+          <button class="trip-add-btn" onclick="tripOpenSheet()">✈ 여행 일정</button>
         </div>
         <div class="calendar-scroll-wrap" id="calendar-scroll-wrap"></div>
       </section>
@@ -370,6 +373,12 @@
               <span class="q-dot lav"></span>
               <span class="q-label">오늘 상태 공유</span>
               <span class="q-sub">파트너에게</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+            <button class="quiet-row card" onclick="calOpenSheet()">
+              <span class="q-dot gold"></span>
+              <span class="q-label">아이폰 캘린더 연결</span>
+              <span class="q-sub" id="calendar-row-sub">꺼짐</span>
               <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
             </button>
             <button class="quiet-row card" onclick="pushOpenSettings()">
@@ -851,11 +860,12 @@
 <script defer src="js/question-loader.js?v=20261209b"></script>
 <script defer src="js/questions.js?v=20261209b"></script>
 <script defer src="js/theme.js?v=20261129c"></script>
-<script defer src="js/ui.js?v=20261209c"></script>
+<script defer src="js/ui.js?v=20261212a"></script>
 <script defer src="js/chat.js?v=20261209c"></script>
 <script defer src="js/report.js?v=20261206b"></script>
 <script defer src="js/share.js?v=20261212share1"></script>
 <script defer src="js/push.js?v=20261209p1"></script>
+<script defer src="js/trips.js?v=20261212b"></script>
 <script defer src="js/app.js?v=20261209p1"></script>
 <div class="share-view" id="share-view" hidden></div>
 </body>
