@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261210chat">
+<link rel="stylesheet" href="styles/main.css?v=20261212trip">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -216,6 +216,8 @@
           <span class="h-cta-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12h15M13.4 5.9l6.1 6.1-6.1 6.1"/></svg></span>
         </button>
 
+        <div class="trip-cards" id="trip-cards" hidden></div>
+
         <div class="h-insight" id="insight-card" hidden>
           <div class="h-ins-k"><span class="h-ins-orb" aria-hidden="true"></span>오늘의 예보</div>
           <div id="insight-body"></div>
@@ -242,7 +244,7 @@
       <!-- 달력 -->
       <section class="screen" id="tab-calendar" data-tab="calendar">
         <div class="cal-top">
-          <div class="sub-bar t-bar"><span class="sub-title">달력</span></div>
+          <div class="sub-bar t-bar"><span class="sub-title">달력</span><button class="trip-add-btn" onclick="tripOpenSheet()" aria-label="여행 일정 추가">✈ 여행 +</button></div>
         </div>
         <div class="cal-intro">
           <div class="head-sub center" id="calendar-sub">기록과 예측을 한눈에</div>
@@ -370,6 +372,12 @@
               <span class="q-dot lav"></span>
               <span class="q-label">오늘 상태 공유</span>
               <span class="q-sub">파트너에게</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+            <button class="quiet-row card" onclick="calOpenSheet()">
+              <span class="q-dot gold"></span>
+              <span class="q-label">아이폰 캘린더 연결</span>
+              <span class="q-sub" id="calendar-row-sub">꺼짐</span>
               <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
             </button>
             <button class="quiet-row card" onclick="pushOpenSettings()">
@@ -846,16 +854,17 @@
 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="js/config.js?v=20261205"></script>
-<script defer src="js/auth.js?v=20261209p1"></script>
+<script defer src="js/auth.js?v=20261212trip"></script>
 <script defer src="js/records.js?v=20261209p1"></script>
 <script defer src="js/question-loader.js?v=20261209b"></script>
 <script defer src="js/questions.js?v=20261209b"></script>
 <script defer src="js/theme.js?v=20261129c"></script>
-<script defer src="js/ui.js?v=20261210chat"></script>
+<script defer src="js/ui.js?v=20261212trip"></script>
 <script defer src="js/chat.js?v=20261209c"></script>
 <script defer src="js/report.js?v=20261206b"></script>
 <script defer src="js/share.js?v=20261202a"></script>
 <script defer src="js/push.js?v=20261209p1"></script>
+<script defer src="js/trips.js?v=20261212b"></script>
 <script defer src="js/app.js?v=20261209p1"></script>
 <div class="share-view" id="share-view" hidden></div>
 </body>

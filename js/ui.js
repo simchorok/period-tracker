@@ -242,6 +242,7 @@ async function updateStatus() {
   if (typeof renderWeekStrip === 'function') renderWeekStrip(records);
   if (typeof renderHomeExtras === 'function') renderHomeExtras(records);
   if (typeof renderInsight === 'function') renderInsight(records);
+  if (typeof tripsOnRecordsChanged === 'function') tripsOnRecordsChanged();
 
   if (typeof checkReportBanner === 'function') await checkReportBanner();
   if (typeof checkQuestionBanner === 'function') await checkQuestionBanner();
@@ -302,6 +303,7 @@ function renderNavAvatar() {
 /* ── 마이페이지 렌더 ── */
 function renderMypage() {
   if (!currentUser) return;
+  if (typeof calRenderRow === 'function') calRenderRow();
   const avatar = document.getElementById('mypage-avatar');
   if (avatar) {
     if (currentUser.user_metadata?.avatar_url) {
@@ -390,11 +392,17 @@ function renderCalendarMonth(year, month, periodSet, pred, past, todayFull) {
     }
 
     if (ds === todayFull) cls += ' today';
+    const isTrip = typeof tripDaySet !== 'undefined' && tripDaySet.has(ds);
 
     cell.className = cls;
     const num = document.createElement('span');
     num.className = 'day-num'; num.textContent = d;
     cell.appendChild(num);
+    if (isTrip) {
+      const mark = document.createElement('span');
+      mark.className = 'trip-mark'; mark.textContent = '✈'; mark.setAttribute('aria-label', '여행');
+      cell.appendChild(mark);
+    }
     cell.onclick = () => { openLogModal(ds); };
     daysGrid.appendChild(cell);
   }
