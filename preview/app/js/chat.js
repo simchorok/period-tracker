@@ -16,6 +16,7 @@ const CHAT_PERSONA_Q = [
 ];
 let _chat = { uid: null, day: null, msgs: [], used: 0, persona: null, personaSet: null, sending: false, loaded: false, setupOpen: false, pick: {}, gen: 0, timer: null, replyTo: null, failed: false };
 const _chatId = () => Math.random().toString(36).slice(2, 10);
+const _CHAT_ID_RE = /^[a-z0-9]{1,10}$/;
 
 function _chatKey(uid, day) { return `chat:${uid}:${day}`; }
 function _chatSave() {
@@ -25,7 +26,11 @@ function _chatLoadLocal(uid, day) {
   try {
     Object.keys(localStorage).filter(k => k.startsWith(`chat:${uid}:`) && k !== _chatKey(uid, day)).forEach(k => localStorage.removeItem(k));
     const s = JSON.parse(localStorage.getItem(_chatKey(uid, day)) || 'null');
-    if (s && Array.isArray(s.msgs)) { s.msgs.forEach(m => { if (!m.id) m.id = _chatId(); }); return s; }
+    if (s && Array.isArray(s.msgs)) {
+      // 번호는 영문 소문자·숫자만 (onclick·data-id에 들어가므로)
+      s.msgs.forEach(m => { if (!_CHAT_ID_RE.test(String(m.id || ''))) m.id = _chatId(); if (m.reply_to && !_CHAT_ID_RE.test(String(m.reply_to))) delete m.reply_to; });
+      return s;
+    }
   } catch (_) {}
   return { msgs: [], used: 0 };
 }
