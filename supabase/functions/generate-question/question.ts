@@ -284,6 +284,6 @@ ${memLines.join("\n")}
 }
 
 export const selfCheck = async () => {
-  const dump = JSON.stringify({ f: [qCheck.toString(), qMemoCheck.toString(), [...Q_MEMO_STOP].join(), buildQuestion.toString(), iga.toString(), eunneun.toString(), nsp.toString(), qTagRow.toString(), qTagKeys.toString()], c: { QMODEL, QENGINE, Q_PRIORITY, Q_GOOD: [...Q_GOOD], Q_TAGS } });
+  const dump = JSON.stringify({ f: [qCheck.toString(), qMemoCheck.toString(), [...Q_MEMO_STOP].join(), [...MEMO_WEAK].join(), buildQuestion.toString(), iga.toString(), eunneun.toString(), nsp.toString(), qTagRow.toString(), qTagKeys.toString()], c: { QMODEL, QENGINE, Q_PRIORITY, Q_GOOD: [...Q_GOOD], Q_TAGS } });
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(dump)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
