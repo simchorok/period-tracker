@@ -46,7 +46,7 @@ async function tripsInit() {
   if (!currentUser) return;
   try {
     const { data, error } = await sb.from('trip_events')
-      .select('id, title, start_date, end_date, status, overlap, consult_by')
+      .select('id, source, title, start_date, end_date, status, overlap, consult_by')
       .gte('end_date', getTodayStr()).neq('status', 'dismissed')
       .order('start_date', { ascending: true }).limit(50);
     if (error) throw error;
@@ -289,6 +289,80 @@ async function calDisconnect() {
   calRenderRow();
   calCloseSheet();
   showToast('연결을 끊었어요. 단축어 앱의 자동화도 지워 주세요');
+}
+
+/* ── 앱에서 직접 여행 일정 등록 ── */
+function _tripSheetEl() {
+  let el = document.getElementById('trip-sheet');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'trip-sheet';
+    el.className = 'sheet-backdrop';
+    el.addEventListener('click', (e) => { if (e.target === el) tripCloseSheet(); });
+    (document.querySelector('.app-shell') || document.getElementById('app-main') || document.body).appendChild(el);
+  }
+  return el;
+}
+function tripCloseSheet() {
+  const el = document.getElementById('trip-sheet');
+  if (el) el.classList.remove('open');
+}
+
+function tripOpenSheet() {
+  if (!currentUser) return;
+  const el = _tripSheetEl();
+  const today = getTodayStr();
+  const kept = _trips.filter((t) => t.status === 'kept' && t.end_date >= today);
+  const list = kept.length
+    ? `<div class="trip-mine">${kept.map((t) => `
+        <div class="trip-row">
+          <span class="trip-row-tx"><span class="trip-row-t">✈ ${escapeHtml(t.title || '여행')}</span>
+            <span class="trip-row-s">${_range(t)} · ${t.source === 'app' ? '직접 등록' : '아이폰 캘린더'}</span></span>
+          ${t.source === 'app' ? `<button class="trip-row-del" onclick="tripDelete(${t.id})" aria-label="삭제">삭제</button>` : ''}
+        </div>`).join('')}</div>`
+    : '';
+  el.innerHTML = `<div class="sheet push-sheet"><div class="sheet-grip"></div>
+    <div class="sheet-title">여행 일정</div>
+    <div class="sheet-sub">생리 예정일과 겹치면 미리 알려 드려요.</div>
+    ${list}
+    <div class="field"><label for="trip-title">이름 <span class="field-hint">선택</span></label>
+      <input type="text" id="trip-title" class="trip-input" maxlength="40" placeholder="여행"></div>
+    <div class="field"><label for="trip-start">출발일</label><input type="date" id="trip-start" min="${today}"></div>
+    <div class="field"><label for="trip-end">돌아오는 날</label><input type="date" id="trip-end" min="${today}"></div>
+    <div class="push-actions"><button class="btn solid" onclick="tripAdd()">추가하기</button></div>
+    <button class="sheet-cancel" onclick="tripCloseSheet()">닫기</button>
+  </div>`;
+  el.classList.add('open');
+  const s = document.getElementById('trip-start'), e = document.getElementById('trip-end');
+  s.addEventListener('change', () => { if (!e.value || e.value < s.value) e.value = s.value; e.min = s.value; });
+}
+
+async function tripAdd() {
+  const title = (document.getElementById('trip-title').value || '').trim();
+  const start = document.getElementById('trip-start').value;
+  const end = document.getElementById('trip-end').value || start;
+  if (!start) { showToast('출발일을 골라 주세요'); return; }
+  if (end < start) { showToast('돌아오는 날이 출발일보다 빨라요'); return; }
+  const { data: id, error } = await sb.rpc('add_trip_event', { p_title: title || null, p_start: start, p_end: end });
+  if (error || !id) { showToast('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요'); return; }
+  const t = { id, source: 'app', title: title || '여행', start_date: start, end_date: end, status: 'kept', overlap: 'unknown', consult_by: null };
+  const o = tripOverlap(t, loadRecords());
+  const { error: e2 } = await sb.rpc('update_trip_event', { p_id: id, p_status: null, p_overlap: o.overlap, p_consult_by: o.consultBy });
+  if (!e2) { t.overlap = o.overlap; t.consult_by = o.consultBy; }
+  _trips.push(t);
+  _trips.sort((a, b) => (a.start_date > b.start_date ? 1 : -1));
+  tripsRender();
+  tripCloseSheet();
+  showToast(o.overlap === 'yes' || o.overlap === 'maybe' ? '추가했어요. 생리 예정일과 겹칠 수 있어서 홈에 안내를 띄웠어요' : '추가했어요 ✈ 출발 1주 전에 챙길 것을 알려 드릴게요');
+}
+
+async function tripDelete(id) {
+  if (!confirm('이 여행 일정을 지울까요?')) return;
+  const { error } = await sb.rpc('delete_trip_event', { p_id: id });
+  if (error) { showToast('잠시 뒤 다시 시도해 주세요'); return; }
+  _trips = _trips.filter((x) => x.id !== id);
+  tripsRender();
+  tripOpenSheet();
 }
 
 function tripsOnSignOut() { _trips = []; tripDaySet = new Set(); _calLink = null; }
