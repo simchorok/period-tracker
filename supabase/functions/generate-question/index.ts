@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
 
     // 질문 저장 (답변은 나중에 앱이 저장)
     await db.from("daily_logs").upsert({ user_id, log_date, tag_question: r.question }, { onConflict: "user_id,log_date" });
-    return okRes({ question: r.question });
+    return okRes({ question: r.question, title: r.title || null });
   } catch {
     return errorRes("서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500);
   }

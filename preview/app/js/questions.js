@@ -20,24 +20,113 @@ function getTopPriorityTag(tags) {
   return tags[0] ?? null;
 }
 
+// ── 질문 미리 만들기 (작업 기획서 Q 3-8): 띠가 뜰 때 질문을 만들어 두고, 띠에는 AI가 같이 쓴 한 줄 제목을 보여 준다.
+// 하루 한 번, 기록 내용(태그·메모)이 그대로면 다시 부르지 않는다. 기기에 저장: q_pre:<user>:<date> = { sig, q, title }
+const Q_WAIT_SUB = '달이 오늘 질문을 고르고 있어요';
+let _qPrefetch = null;      // 진행 중인 생성 (같은 걸 두 번 부르지 않게)
+let _qSig = null;           // 지금 띠가 가리키는 기록 내용의 지문
+
+function _qKey(date) { return (currentUser && date) ? `q_pre:${currentUser.id}:${date}` : null; }
+function _qSigOf(tags, memo) { return JSON.stringify([[...(tags || [])].sort(), String(memo || '').trim()]); }
+function _qLoad(date) {
+  const k = _qKey(date);
+  if (!k) return null;
+  try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v.q === 'string' ? v : null; } catch (_) { return null; }
+}
+function _qSave(date, v) {
+  const k = _qKey(date);
+  if (!k) return;
+  try {
+    Object.keys(localStorage).filter(x => x.startsWith(`q_pre:${currentUser.id}:`) && x !== k).forEach(x => localStorage.removeItem(x));
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch (_) {}
+}
+// 제목이 없으면 물음표로 끝나는 마지막 문장을 한 줄로
+function _qTitleOf(q, title) {
+  const t = typeof title === 'string' ? title.replace(/\s+/g, ' ').trim() : '';
+  if (t) return t;
+  const parts = String(q || '').split(/(?<=[.!?。])\s+/).filter(Boolean);
+  const ask = [...parts].reverse().find(x => x.includes('?')) || parts[parts.length - 1] || '';
+  return ask.trim();
+}
+function _qSetSub(text) {
+  const sub = document.getElementById('question-sub');
+  if (sub) sub.textContent = text;
+}
+
+function _qCyclePhase(date) {
+  const records = loadRecords().sort((a, b) => a.start > b.start ? -1 : 1);
+  if (!records.length) return null;
+  const dayOfCycle = dateDiff(date, records[0].start) + 1;
+  if (dayOfCycle < 1) return null;
+  const phaseKey = getCyclePhase(dayOfCycle, calcAvgCycle(records));
+  return ({ winter: '겨울(생리기)', spring: '봄(여포기)', summer: '여름(배란기)', autumn: '가을(황체기)' })[phaseKey] || null;
+}
+
+// 서버에 질문을 만들어 달라고 한다 (generate-question은 질문을 daily_logs.tag_question에도 저장)
+function prefetchQuestion() {
+  if (!currentUser || !currentQuestionDate) return Promise.resolve(null);
+  if (_qPrefetch) return _qPrefetch;
+  const date = currentQuestionDate, tag = currentQuestionTag, sig = _qSig;
+  _qPrefetch = (async () => {
+    try {
+      const { data, error } = await sb.functions.invoke('generate-question', {
+        body: { user_id: currentUser.id, log_date: date, top_tag: tag, cycle_phase: _qCyclePhase(date) },
+      });
+      if (error || !data || typeof data.question !== 'string') throw error || new Error('no question');
+      const title = typeof data.title === 'string' ? data.title.slice(0, 30) : '';
+      _qSave(date, { sig, q: data.question, title });
+      if (date === currentQuestionDate && sig === _qSig) {
+        currentQuestionText = data.question;
+        _qSetSub(_qTitleOf(data.question, title));
+      }
+      return data.question;
+    } catch (e) {
+      // 실패하면 띠는 기본 문구로 두고, 띠를 누를 때 다시 시도
+      if (date === currentQuestionDate && sig === _qSig) _qSetSub('달이 하루를 궁금해해요');
+      return null;
+    } finally {
+      _qPrefetch = null;
+    }
+  })();
+  return _qPrefetch;
+}
+
 // 태그가 없어도 오늘 메모가 있으면 질문을 띄운다 (서버가 메모를 최우선으로 읽음)
-function showQuestionBanner(logDate, allTags, hasMemo = false) {
+// savedQuestion: 서버에 이미 저장된 오늘 질문(다른 기기에서 만든 것 포함)
+function showQuestionBanner(logDate, allTags, hasMemo = false, memo = '', savedQuestion = null) {
   const topTag = getTopPriorityTag(allTags);
   if (!topTag && !hasMemo) return;
   currentQuestionDate = logDate;
   currentQuestionTag = topTag;
   currentQuestionText = null;
+  _qSig = _qSigOf(allTags, memo);
   const banner = document.getElementById('question-banner');
   if (banner) banner.classList.add('show');
-  const sub = document.getElementById('question-sub');
-  if (sub) sub.textContent = '달이 하루를 궁금해해요';
+
+  const saved = _qLoad(logDate);
+  if (saved && saved.sig === _qSig) {
+    // 같은 기록으로 이미 만든 질문 → 다시 부르지 않음
+    currentQuestionText = saved.q;
+    _qSetSub(_qTitleOf(saved.q, saved.title));
+    return;
+  }
+  if (!saved && savedQuestion) {
+    // 이 기기엔 없지만 서버에 오늘 질문이 있음(다른 기기) → 그대로 쓰고 제목은 질문에서
+    currentQuestionText = savedQuestion;
+    _qSave(logDate, { sig: _qSig, q: savedQuestion, title: '' });
+    _qSetSub(_qTitleOf(savedQuestion, ''));
+    return;
+  }
+  // 처음이거나 기록이 바뀜 → 새로 만든다
+  _qSetSub(Q_WAIT_SUB);
+  prefetchQuestion();
 }
 
 function clearQuestionBanner() {
   const banner = document.getElementById('question-banner');
   if (banner) banner.classList.remove('show');
-  const sub = document.getElementById('question-sub');
-  if (sub) sub.textContent = '달이 하루를 궁금해해요';
+  _qSetSub('달이 하루를 궁금해해요');
 }
 
 function dismissQuestionBanner() {
@@ -53,7 +142,7 @@ async function checkQuestionBanner() {
   if (localStorage.getItem(`question_dismissed_${today}`)) { clearQuestionBanner(); return; }
 
   const { data } = await sb.from('daily_logs')
-    .select('mood, symptom, energy, memo, tag_answer')
+    .select('mood, symptom, energy, memo, tag_question, tag_answer')
     .eq('user_id', currentUser.id)
     .eq('log_date', today)
     .maybeSingle();
@@ -62,7 +151,12 @@ async function checkQuestionBanner() {
   const allTags = [...(data.mood||[]), ...(data.symptom||[]), ...(data.energy||[])];
   const hasMemo = !!data.memo?.trim();
   if ((allTags.length || hasMemo) && !data.tag_answer) {
-    showQuestionBanner(today, allTags, hasMemo);
+    // 이미 같은 기록으로 띠를 띄운 상태면 그대로 (홈을 다시 열 때마다 새로 부르지 않음)
+    if (currentQuestionDate === today && _qSig === _qSigOf(allTags, data.memo) && (currentQuestionText || _qPrefetch)) {
+      const b = document.getElementById('question-banner'); if (b) b.classList.add('show');
+      return;
+    }
+    showQuestionBanner(today, allTags, hasMemo, data.memo || '', data.tag_question || null);
   } else {
     clearQuestionBanner();
   }
@@ -81,10 +175,13 @@ async function openQuestionModal() {
   const modal = document.getElementById('question-modal');
   modal.classList.add('open');
 
-  if (currentQuestionText) {
+  const showText = () => {
     document.getElementById('question-loading').style.display = 'none';
     document.getElementById('question-content').style.display = 'block';
     document.getElementById('question-text').textContent = currentQuestionText;
+  };
+  if (currentQuestionText) {
+    showText();
     document.getElementById('question-answer').value = '';
     return;
   }
@@ -104,47 +201,16 @@ async function openQuestionModal() {
   document.getElementById('question-answer').value = '';
 
   try {
-    // 사이클 단계 계산
-    const records = loadRecords().sort((a,b) => a.start > b.start ? -1 : 1);
-    let cyclePhase = null;
-    if (records.length > 0) {
-      const last = records[0];
-      const cycle = calcAvgCycle(records);
-      const dayOfCycle = dateDiff(currentQuestionDate, last.start) + 1;
-      if (dayOfCycle >= 1) {
-        const phaseKey = getCyclePhase(dayOfCycle, cycle);
-        const phaseNames = {
-          winter: '겨울(생리기)', spring: '봄(여포기)',
-          summer: '여름(배란기)', autumn: '가을(황체기)'
-        };
-        cyclePhase = phaseNames[phaseKey] || null;
-      }
-    }
-
-    const session = (await sb.auth.getSession()).data.session;
-    if (!session?.access_token) throw new Error('세션 없음');
-
-    // 인증 헤더는 supabase-js가 현재 세션으로 자동으로 붙인다
-    const { data, error } = await sb.functions.invoke('generate-question', {
-      body: {
-        user_id: currentUser.id,
-        log_date: currentQuestionDate,
-        top_tag: currentQuestionTag,
-        cycle_phase: cyclePhase,
-      },
-    });
-
-    if (error) throw error;
-
-    currentQuestionText = data.question;
+    // 미리 만드는 중이면 그걸 기다리고, 없으면 지금 만든다
+    const q = await prefetchQuestion();
+    if (!q) throw new Error('질문 없음');
+    currentQuestionText = q;
     document.getElementById('question-text').textContent = currentQuestionText;
     // 구슬이 환하게 밝아지는 마무리 후 질문을 보여 준다
     if (typeof QuestionLoader !== 'undefined') await QuestionLoader.finish();
     if (typeof QuestionLoader !== 'undefined') QuestionLoader.stop();
     if (!document.getElementById('question-modal').classList.contains('open')) return;
-    document.getElementById('question-loading').style.display = 'none';
-    document.getElementById('question-content').style.display = 'block';
-
+    showText();
   } catch(e) {
     console.error('질문 생성 오류:', e);
     if (typeof QuestionLoader !== 'undefined') QuestionLoader.stop();

@@ -1544,3 +1544,78 @@ html[data-mode="dark"] :is(.trip-input,.trip-row){background:rgba(255,255,255,.0
 .goal-row span{font-size:12px; color:var(--t3)}
 .goal-off{flex:0 0 auto; padding:6px 12px; border-radius:99px; border:1px solid var(--surf-line); background:none; font-size:12.5px; color:var(--t2); cursor:pointer}
 .goal-empty{margin:10px 0 0; font-size:12.5px; line-height:1.6; color:var(--t3)}
+
+/* ── 메인 홈 미니멀 리뉴얼 (작업 기획서 Q) ── */
+.h-hero{height:214px}
+.h-text{top:40px}
+.h-dday{display:flex; align-items:baseline; gap:8px; margin:14px 0 0}
+.h-dday[hidden]{display:none}
+.h-dday-k{font-size:13px; color:var(--t3)}
+.h-dday-v{font-family:var(--serif); font-size:30px; line-height:1; color:var(--t1); letter-spacing:-.01em}
+.h-share-ic{position:absolute; right:22px; top:50px; width:40px; height:40px; padding:0; border-radius:50%; display:grid; place-items:center; cursor:pointer;
+  background:var(--surf); border:1px solid var(--surf-line); box-shadow:var(--surf-shadow); color:var(--t2); z-index:2}
+.h-share-ic[hidden]{display:none}
+.h-share-ic svg{width:17px; height:17px}
+.h-prog{margin-top:8px}
+
+.h-week{display:block; margin:30px 20px 0; overflow:visible}
+.wk-head{padding:0 6px 10px; font-size:13px; color:var(--t2)}
+.wk-head b{color:var(--t1); font-weight:600}
+.wk-scroll{display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain}
+.wk-scroll::-webkit-scrollbar{display:none}
+.h-week .wk-day{flex:0 0 calc(100% / 7); width:auto; scroll-snap-align:center; padding:10px 0 9px; margin:0; border:0; background:none; font:inherit; cursor:pointer; position:relative}
+.h-week .wk-day.today{background:none; box-shadow:none}
+.h-week .wk-day.today::before{content:""; position:absolute; inset:0 4px; border-radius:999px; background:var(--strong); z-index:0}
+.h-week .wk-day > *{position:relative; z-index:1}
+.h-week .wk-day.future{cursor:default}
+.h-week .wk-day.future .wk-w,.h-week .wk-day.future .wk-d{opacity:.45}
+.h-week .wk-day:disabled{color:inherit}
+.h-week .wk-day i{width:5px; height:5px}
+.h-week .wk-day.has-log i{background:var(--t4)}
+.h-week .wk-day.is-period i{background:#F0A23C}
+.h-week .wk-day.is-fertile i{background:#9B6BF0}
+.wk-pen{display:block; width:18px; height:18px; margin:5px auto 0; padding:3.5px; box-sizing:border-box; border-radius:50%; background:var(--on-strong); color:var(--strong)}
+
+.h-insight{margin-top:22px}
+#trip-line:empty{display:none}
+.ins-trip{display:flex; align-items:center; gap:10px; width:calc(100% + 12px); margin:16px -6px 0; padding:12px; border:0; border-radius:18px; cursor:pointer; text-align:left; font:inherit;
+  background:color-mix(in srgb, var(--t1) 5%, transparent)}
+.h-ins-empty + .ins-trip, #insight-body:empty + #trip-line .ins-trip{margin-top:0}
+.ins-trip-ic{width:34px; height:34px; flex:0 0 auto; border-radius:12px; display:grid; place-items:center; background:var(--surf); color:var(--accent)}
+.ins-trip-ic svg{width:17px; height:17px}
+.ins-trip-tx{flex:1; min-width:0}
+.ins-trip-t{display:block; font-size:13.5px; font-weight:600; color:var(--t1)}
+.ins-trip-s{display:block; margin-top:2px; font-size:12.5px; color:var(--accent)}
+.ins-trip-go{width:15px; height:15px; flex:0 0 auto; color:var(--t3)}
+.h-info{margin-top:12px}
+
+/* 여행 시트 */
+.ts-sheet{max-height:86vh; overflow:auto; padding-bottom:28px}
+.ts-head{display:flex; align-items:center; gap:12px; margin:4px 0}
+.ts-ic{width:44px; height:44px; flex:0 0 auto; border-radius:15px; display:grid; place-items:center; background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent)}
+.ts-ic svg{width:20px; height:20px}
+.ts-t{font-size:17px; font-weight:600; color:var(--ink)}
+.ts-d{margin-top:3px; font-size:12.5px; color:var(--ink-52)}
+.ts-badge{display:inline-flex; align-items:center; gap:6px; margin-top:18px; height:30px; padding:0 12px; border-radius:999px; background:#FFF1E2; color:#B5651D; font-size:12.5px; font-weight:600}
+.ts-badge i{width:7px; height:7px; border-radius:50%; background:#F0A23C}
+.ts-sec{margin-top:16px; padding:18px; border-radius:22px; background:color-mix(in srgb, var(--ink) 4%, transparent)}
+.ts-k{font-size:12px; font-weight:600; color:var(--accent)}
+.ts-h{margin-top:6px; font-size:15.5px; font-weight:600; line-height:1.5; color:var(--ink)}
+.ts-p{margin:6px 0 0; font-size:13.5px; line-height:1.65; color:var(--ink-80)}
+.ts-more{margin-top:12px; padding-top:12px; border-top:1px solid color-mix(in srgb, var(--ink) 8%, transparent); font-size:13px; color:var(--ink-80)}
+.ts-more summary{cursor:pointer}
+.ts-more ul{margin:10px 0 0; padding-left:18px; line-height:1.7}
+.ts-list{margin:10px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px}
+.ts-list li{display:flex; align-items:center; gap:10px; font-size:13.5px; color:var(--ink-80)}
+.ts-list li i{width:18px; height:18px; flex:0 0 auto; border-radius:6px; border:1.5px solid color-mix(in srgb, var(--ink) 22%, transparent)}
+.ts-disc{margin:14px 4px 0; font-size:11.5px; line-height:1.6; color:var(--ink-52); text-align:center}
+.ts-btns{display:flex; gap:8px; margin-top:16px}
+.ts-btns button{flex:1; height:50px; border:0; border-radius:999px; font-size:15px; font-weight:600; cursor:pointer}
+.ts-ghost{background:color-mix(in srgb, var(--ink) 6%, transparent); color:var(--ink)}
+.ts-solid{background:var(--ink); color:var(--bg, #fff)}
+.ts-dots{display:flex; justify-content:center; gap:6px; margin-top:14px}
+.ts-dots i{width:6px; height:6px; border-radius:50%; background:color-mix(in srgb, var(--ink) 15%, transparent)}
+.ts-dots i.on{width:16px; border-radius:3px; background:var(--ink)}
+/* 질문 띠 제목은 한 줄 */
+.h-qtop .h-report-tx{min-width:0}
+.h-qtop .h-report-t{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}

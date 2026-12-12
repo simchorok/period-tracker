@@ -88,33 +88,106 @@ function renderCycleProgress(day, cycleLen, periodDays) {
     `<div class="cp-labs">${labels}</div>`;
 }
 
-/* 주간 날짜: 오늘을 가운데에 두고 앞뒤 6일 — 생리일(주황)·가임기(보라) 점은 고정색 */
+/* 날짜 줄 (작업 기획서 Q): 오늘이 가운데(앞뒤 3일), 좌우로 밀어 지난 날짜를 보고, 날짜를 누르면 그날 기록.
+   점: 생리(주황) · 가임기(보라, '임신 준비' 목표인 사람만) · 기록 있음(회색). 오늘 칸엔 연필 */
+const WK_PAST = 84, WK_FUTURE = 14;
+const WK_PEN = '<svg class="wk-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
 function renderWeekStrip(records) {
-  const box = document.getElementById('week-strip');
-  if (!box) return;
+  const sc = document.getElementById('week-scroll');
+  if (!sc) return;
   const today = getTodayStr();
   const periodSet = new Set();
   (records || []).forEach(r => {
     if (!r || !r.start) return;
     const end = r.end || addDays(r.start, DEFAULT_DURATION - 1);
-    for (let d = r.start; d <= end; d = addDays(d, 1)) periodSet.add(d);
+    for (let d = r.start, n = 0; d <= end && n < 60; d = addDays(d, 1), n++) periodSet.add(d);
   });
   const fertile = new Set();
-  const pred = (records && records.length) ? getNextPredictions(records) : null;
-  if (pred && pred.fertile) {
-    for (let d = pred.fertile.start; d <= pred.fertile.end; d = addDays(d, 1)) fertile.add(d);
+  if (homeWantsFertile()) {
+    const pred = (records && records.length) ? getNextPredictions(records) : null;
+    if (pred && pred.fertile) for (let d = pred.fertile.start; d <= pred.fertile.end; d = addDays(d, 1)) fertile.add(d);
   }
+  const logs = (typeof loadLogs === 'function') ? loadLogs() : {};
   const wd = ['일', '월', '화', '수', '목', '금', '토'];
   let html = '';
-  for (let i = -6; i <= 6; i++) {
+  for (let i = -WK_PAST; i <= WK_FUTURE; i++) {
     const ds = addDays(today, i);
     const [y, m, dd] = ds.split('-').map(Number);
     const dow = new Date(y, m - 1, dd).getDay();
-    const dot = periodSet.has(ds) ? ' is-period' : (fertile.has(ds) ? ' is-fertile' : '');
-    html += `<div class="wk-day${i === 0 ? ' today' : ''}${dot}">` +
-            `<span class="wk-w">${wd[dow]}</span><span class="wk-d">${dd}</span><i></i></div>`;
+    let cls = 'wk-day';
+    if (i === 0) cls += ' today'; else if (i > 0) cls += ' future';
+    if (periodSet.has(ds)) cls += ' is-period';
+    else if (fertile.has(ds)) cls += ' is-fertile';
+    else if (logs[ds]) cls += ' has-log';
+    const label = `${m}월 ${dd}일 ${wd[dow]}요일${i === 0 ? ' 오늘' : ''}`;
+    html += `<button type="button" class="${cls}" data-ds="${ds}"${i > 0 ? ' disabled' : ''} aria-label="${label}${i > 0 ? '' : ' 기록하기'}">` +
+            `<span class="wk-w">${wd[dow]}</span><span class="wk-d">${dd}</span>${i === 0 ? WK_PEN : '<i></i>'}</button>`;
   }
-  box.innerHTML = html;
+  const keep = sc.dataset.day === today ? sc.scrollLeft : null;
+  sc.innerHTML = html;
+  if (!sc.dataset.bound) {
+    sc.dataset.bound = '1';
+    sc.addEventListener('click', (e) => {
+      const b = e.target.closest('.wk-day');
+      if (!b || b.disabled || !b.dataset.ds) return;
+      if (typeof openRecordSheet === 'function') openRecordSheet(b.dataset.ds);
+    });
+    sc.addEventListener('scroll', () => { window.requestAnimationFrame(_weekMonthPaint); }, { passive: true });
+  }
+  const center = () => {
+    if (keep !== null) sc.scrollLeft = keep;
+    else {
+      const t = sc.querySelector('.wk-day.today');
+      if (t) sc.scrollLeft = t.offsetLeft - (sc.clientWidth - t.offsetWidth) / 2;
+    }
+    sc.dataset.day = today;
+    _weekMonthPaint();
+  };
+  // 홈 탭이 숨어 있으면 폭이 0이라 가운데 맞추기를 미룬다
+  if (sc.clientWidth) center(); else { sc.dataset.day = ''; _weekMonthPaint(today); }
+}
+// 가운데 날짜의 달을 위에 표시 (올해가 아니면 연도도)
+function _weekMonthPaint(fallbackDs) {
+  const sc = document.getElementById('week-scroll');
+  const el = document.getElementById('week-month');
+  if (!sc || !el) return;
+  let ds = typeof fallbackDs === 'string' ? fallbackDs : null;
+  if (!ds) {
+    const mid = sc.scrollLeft + sc.clientWidth / 2;
+    for (const b of sc.children) { if (b.offsetLeft <= mid && b.offsetLeft + b.offsetWidth > mid) { ds = b.dataset.ds; break; } }
+  }
+  if (!ds) return;
+  const [y, m] = ds.split('-').map(Number);
+  const nowY = Number(getTodayStr().slice(0, 4));
+  el.textContent = y === nowY ? `${m}월` : `${y}년 ${m}월`;
+}
+/* '지금 내 목표'(작업 기획서 P)에 임신 준비가 있을 때만 배란·가임기를 홈에 보여 준다.
+   목표는 달과 이야기 서버(status, AI 없음)에서 하루 한 번 읽어 기기에 둔다 */
+function _goalKey() { return (typeof currentUser !== 'undefined' && currentUser) ? `home_goal_preg:${currentUser.id}` : null; }
+function homeWantsFertile() {
+  const k = _goalKey();
+  if (!k) return false;
+  try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return !!(v && v.on); } catch (_) { return false; }
+}
+function homeGoalRemember(goals) {
+  const k = _goalKey();
+  if (!k) return;
+  const on = Array.isArray(goals) && goals.some(g => g && g.goal === '임신 준비');
+  try { localStorage.setItem(k, JSON.stringify({ on, day: getTodayStr() })); } catch (_) {}
+}
+let _goalSyncing = false;
+async function homeGoalSync() {
+  const k = _goalKey();
+  if (!k || _goalSyncing || typeof sb === 'undefined') return;
+  try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (v && v.day === getTodayStr()) return; } catch (_) {}
+  _goalSyncing = true;
+  try {
+    const before = homeWantsFertile();
+    const d = await sb.functions.invoke('chat', { body: { user_id: currentUser.id, action: 'status' } });
+    if (d.error) throw d.error;
+    homeGoalRemember(Array.isArray(d.data && d.data.goals) ? d.data.goals : []);
+    if (before !== homeWantsFertile()) { const r = loadRecords(); renderWeekStrip(r); renderHomeExtras(r); }
+  } catch (_) { /* 실패하면 다음에 다시 */ } finally { _goalSyncing = false; }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -144,7 +217,15 @@ function _forecastPaint(card, body, lines, phase) {
   if (phase === 'autumn' && typeof hasAnyWeight === 'function' && hasAnyWeight()) small.push(FORECAST_WEIGHT);
   if (small.length) html += `<p class="h-ins-small">${small.map(esc).join(' ')}</p>`;
   body.innerHTML = html;
-  card.hidden = false;
+  insightSync();
+}
+// 예보 카드는 예보나 여행 한 줄 중 하나라도 있으면 보인다
+function insightSync() {
+  const card = document.getElementById('insight-card');
+  const body = document.getElementById('insight-body');
+  const trip = document.getElementById('trip-line');
+  if (!card) return;
+  card.hidden = !((body && body.innerHTML.trim()) || (trip && trip.innerHTML.trim()));
 }
 
 function renderInsight(records) {
@@ -153,21 +234,21 @@ function renderInsight(records) {
   if (!card || !body) return;
   if (!records || !records.length) {
     body.innerHTML = '<p class="h-ins-empty">생리 기록을 입력하면 맞춤 예보를 드려요</p>';
-    card.hidden = false;
+    insightSync();
     return;
   }
   const today = getTodayStr();
   const info = seasonInfoAt(records, today);
   // 예정일이 지났으면 예보를 쉬어 감 (계절이 맞지 않음)
-  if (!info || info.over) { card.hidden = true; return; }
+  if (!info || info.over) { (body.innerHTML = '', insightSync()); return; }
   const uid = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
-  if (!uid || typeof sb === 'undefined') { card.hidden = true; return; }
+  if (!uid || typeof sb === 'undefined') { (body.innerHTML = '', insightSync()); return; }
 
   const key = _forecastKey(uid, today);
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { saved = null; }
   if (saved && Array.isArray(saved.lines)) { _forecastPaint(card, body, saved.lines, info.key); return; }
-  if (saved && saved.lines === null) { card.hidden = true; return; }
+  if (saved && saved.lines === null) { (body.innerHTML = '', insightSync()); return; }
   if (_forecastLoading === key) return;
 
   _forecastLoading = key;
@@ -182,9 +263,9 @@ function renderInsight(records) {
         localStorage.setItem(key, JSON.stringify({ lines, hook: data.hook || null, tag: data.tag || null }));
       } catch (_) {}
       if (lines && lines.length) _forecastPaint(card, body, lines, info.key);
-      else card.hidden = true;
+      else (body.innerHTML = '', insightSync());
     } catch (_) {
-      card.hidden = true; // 실패하면 저장하지 않음 → 다음에 홈을 열 때 다시 시도
+      (body.innerHTML = '', insightSync()); // 실패하면 저장하지 않음 → 다음에 홈을 열 때 다시 시도
     } finally {
       if (_forecastLoading === key) _forecastLoading = null;
     }
@@ -194,19 +275,10 @@ function renderInsight(records) {
 function renderHomeExtras(records) {
   const recs = records || [];
   const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
-  const unit = (v, u) => `${v}<i>${u}</i>`;
-  set('fc-avg', recs.length >= 2 ? unit(calcAvgCycle(recs), '일') : '—');
-  set('fc-count', unit(recs.length, '회'));
-  if (recs.length) {
-    const last = [...recs].sort((a, b) => a.start > b.start ? -1 : 1)[0];
-    const [, lm, ld] = last.start.split('-');
-    set('fc-last', `${parseInt(lm, 10)}/${parseInt(ld, 10)}`);
-  } else set('fc-last', '—');
-
   const info = document.getElementById('home-info');
   const pred = recs.length ? getNextPredictions(recs) : null;
   if (info) {
-    if (pred) {
+    if (pred && homeWantsFertile()) {
       const md = (ds) => { const [, m, d] = ds.split('-'); return `${parseInt(m, 10)}월 ${parseInt(d, 10)}일`; };
       const dot = (ds) => { const [, m, d] = ds.split('-'); return `${parseInt(m, 10)}.${parseInt(d, 10)}`; };
       set('home-ov', md(pred.ovulation));
@@ -216,12 +288,7 @@ function renderHomeExtras(records) {
   }
   const share = document.getElementById('home-share');
   if (share) share.hidden = !recs.length;
-
-  // 인사: 닉네임이 있으면 "OO님의 오늘 · 날짜"
-  renderHeroDate();
-  const dEl = document.getElementById('hero-date');
-  const nick = (typeof userNickname === 'string' && userNickname.trim()) ? userNickname.trim() : '';
-  if (dEl && nick) dEl.textContent = `${nick}님의 오늘 · ${dEl.textContent}`;
+  homeGoalSync();
 }
 
 // 리포트 도착 띠: 기존 리포트 배너(주기 탭의 칩) 상태를 그대로 따라간다

@@ -205,15 +205,16 @@ function fmtDate(ds) {
 /* ── 생리 기록 모달 ── */
 let editingIdx = null;
 
-function openModal(editIdx) {
+function openModal(editIdx, startDs) {
   editingIdx = (editIdx !== undefined) ? editIdx : null;
   document.getElementById('modal-title').textContent = editingIdx !== null ? '기록 수정' : '생리 기간 기록';
   document.getElementById('modal-save-btn').textContent = editingIdx !== null ? '수정' : '저장';
   document.getElementById('modal').classList.add('open');
   if (editingIdx === null) {
     const today = getTodayStr();
-    document.getElementById('date-start').value = today;
-    document.getElementById('date-end').value = addDays(today, DEFAULT_DURATION-1);
+    const start = (typeof startDs === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startDs) && startDs <= today) ? startDs : today;
+    document.getElementById('date-start').value = start;
+    document.getElementById('date-end').value = addDays(start, DEFAULT_DURATION-1);
   }
 }
 
@@ -435,7 +436,7 @@ async function saveLog() {
       const existingLog = logs[today];
       const alreadyAnswered = existingLog?.tag_answer;
       if ((allTags.length > 0 || entry.memo) && logTargetDate === today && !alreadyDismissed && !alreadyAnswered) {
-        showQuestionBanner(logTargetDate, allTags, !!entry.memo);
+        showQuestionBanner(logTargetDate, allTags, !!entry.memo, entry.memo || '');
       } else if (logTargetDate === today && typeof pushAfterSave === 'function') {
         // 질문 창이 뜨지 않을 때만 알림 안내(한 번에 창 하나)
         setTimeout(() => pushAfterSave(), 500);
