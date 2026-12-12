@@ -51,7 +51,8 @@ if (!sb) sb = makeOfflineClient();
 // 이 앱의 위치(끝에 / 포함). 카카오 로그인 후 이 주소로 돌아온다.
 const APP_BASE_PATH = location.origin + location.pathname.replace(/index\.html$/, '');
 // 공유 링크는 기존 라이브 공유 뷰(?share=)를 그대로 사용한다.
-const SHARE_BASE_PATH = 'https://simchorok.github.io/period-tracker/';
+// 프리뷰: 공유 링크도 프리뷰 화면으로 열리게 (운영 반영 때 루트 config.js는 그대로 둠)
+const SHARE_BASE_PATH = 'https://simchorok.github.io/period-tracker/preview/app/';
 const SHARE_IMAGE_URL = 'https://simchorok.github.io/period-tracker/og-image.png?v=20261205';
 
 // ── 카카오 공유 설정 ──
