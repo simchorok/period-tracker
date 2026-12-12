@@ -1632,3 +1632,11 @@ html[data-mode="dark"] :is(.trip-input,.trip-row){background:rgba(255,255,255,.0
 /* 질문 띠 제목은 한 줄 */
 .h-qtop .h-report-tx{min-width:0}
 .h-qtop .h-report-t{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+/* 오늘의 예보 스켈레톤 (하루 첫 진입) */
+.h-ins-skel{display:flex; flex-direction:column; gap:12px; padding:4px 0 2px}
+.h-ins-skel i{display:block; height:16px; border-radius:8px; background:linear-gradient(90deg, color-mix(in srgb, var(--t1) 7%, transparent) 25%, color-mix(in srgb, var(--t1) 13%, transparent) 50%, color-mix(in srgb, var(--t1) 7%, transparent) 75%); background-size:200% 100%; animation:insSkel 1.3s ease-in-out infinite}
+.h-ins-skel i:first-child{width:92%; height:19px}
+.h-ins-skel i.s{width:58%; height:13px; margin-top:6px}
+@keyframes insSkel{from{background-position:100% 0} to{background-position:-100% 0}}
+@media (prefers-reduced-motion: reduce){.h-ins-skel i{animation:none}}
