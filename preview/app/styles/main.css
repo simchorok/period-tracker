@@ -1464,9 +1464,10 @@ html[data-mode="dark"] :is(.push-steps li,.push-help,.push-switch-row){backgroun
 .sv-preview .sv-inner{padding:14px 14px 18px}
 .sv-preview .sv-hero{height:226px}
 .sv-preview .sv-hero-tx{top:84px}
-.shs-actions{position:sticky; bottom:calc(-22px - env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px; margin:14px -20px 0; padding:12px 20px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(243,241,247,0),#F3F1F7 22%); z-index:2}
+.shs-actions{position:sticky; bottom:calc(-22px - env(safe-area-inset-bottom)); display:flex; gap:8px; margin:14px -20px 0; padding:12px 20px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(243,241,247,0),#F3F1F7 22%); z-index:2}
 html[data-mode="dark"] .shs-actions{background:linear-gradient(180deg,rgba(20,17,28,0),#14111C 22%)}
-.shs-send{flex:0 0 auto; width:100%; height:52px; border-radius:16px; font-size:15px; cursor:pointer}
+.shs-close{flex:1 1 0; width:auto; height:52px}
+.shs-send{flex:2 1 0; min-width:0; height:52px; border-radius:16px; font-size:15px; cursor:pointer}
 .shs-ok{margin-top:20px}
 .shs-left{text-align:center; font-size:11.5px; color:var(--ink-52); margin-top:10px}
 .sv-date{margin-top:8px; font-size:11.5px; color:#8A84A0}

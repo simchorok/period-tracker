@@ -469,8 +469,8 @@ function _shareRenderSheet() {
     ${toggles ? `<div class="shs-label">받는 사람에게 보여 줄 칸</div><div class="shs-toggles">${toggles}</div>` : ''}
     <div class="shs-preview share-view sv-preview" data-season="${escapeHtml(fin.seasonKey && SHARE_SEASON_LABEL[fin.seasonKey] ? fin.seasonKey : 'none')}">${renderShareHtml(fin, { preview: true })}</div>
     <div class="shs-actions">
+      <button class="sheet-cancel shs-close" onclick="closeShareSheet()">닫기</button>
       <button class="btn-save shs-send" onclick="_shareSend()">보내기</button>
-      <button class="sheet-cancel" onclick="closeShareSheet()">닫기</button>
     </div>
     <div class="shs-left">오늘 ${Math.max(0, SHARE_DAILY_LIMIT - _shareCount())}번 더 보낼 수 있어요</div>
   </div>`;
