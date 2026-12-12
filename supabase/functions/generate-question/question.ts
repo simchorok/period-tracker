@@ -3,7 +3,7 @@ import { canonTag, chronicTags, selectMemory, type MemRow } from "../_shared/mem
 
 // ── 오늘의 질문 v2: 코드가 기억에서 질문 고리 하나를 고르고, AI는 말로 풀기만 ──
 export const QMODEL = "claude-haiku-5-5";
-export const QENGINE = "2026-12-12.q6";
+export const QENGINE = "2026-12-12.q7";
 
 const qDay = (s: string) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 const qStr = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10);
@@ -76,6 +76,8 @@ function qCheck(q: string, allowed: string, userText: string[]): string[] {
 
 // 오늘 메모 고리일 때 질문이 메모와 이어지는지: 메모 속 한글 두 글자가 하나라도 들어가야 함 (메모에 한글 낱말이 없으면 건너뜀, 예: ㅠㅠ)
 const Q_MEMO_STOP = new Set(["오늘", "어제", "내일", "그냥", "너무", "진짜", "정말", "조금", "하루", "있어", "없어", "했어", "해서", "하고", "에서", "는데", "어요", "해요", "나요", "세요", "같아", "같은", "그런", "이런"]);
+// 메모 낱말로 기억을 찾을 때 너무 흔해서 빼는 앞 두 글자
+const MEMO_WEAK = new Set(["시간", "사람", "생각", "기분", "느낌", "자꾸", "계속", "많이", "그래", "근데", "아침", "저녁", "요즘", "다시", "좀더", "약간"]);
 function qMemoCheck(q: string, memo: string): string[] {
   const m = memo.replace(/[^가-힣]/g, ""), a = q.replace(/[^가-힣]/g, "");
   if (m.length < 2) return [];
@@ -207,7 +209,13 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
 
   // 회원 메모리에서 오늘 태그·계절과 관련된 것 몇 줄 (오늘 메모 고리일 때는 메모에만 집중하므로 넣지 않음)
   // 작업 기획서 J: 리포트와 같은 공통 점수(관련성·최근성·근거·종류)로 6줄. 몸 신호(signal)·지난 리포트 말(said)·흐름은 질문 재료로 안 씀
-  const memLines = hook === "오늘 메모" ? [] : selectMemory(mem.filter((r) => r.kind !== "pattern" || r.key.split("|")[1] === now?.season), { // 계절 패턴은 오늘 계절 것만
+  // 오늘 메모 고리: 메모가 중심이라 기억은 메모 낱말과 겹치는 것만 최대 2줄 (12/12 운영자 결정)
+  const memoWords = [...new Set(memoToday.split(/[^가-힣]+/).filter((w) => w.length >= 2).map((w) => w.slice(0, 2)).filter((w) => !Q_MEMO_STOP.has(w) && !MEMO_WEAK.has(w)))];
+  const memoLines = hook !== "오늘 메모" || !memoWords.length ? [] : selectMemory(
+    mem.filter((r) => ["cause", "stmt", "care_result"].includes(r.kind) && memoWords.some((w) => nsp(r.summary).includes(w))),
+    { tags: [top, ...others].filter(Boolean) as string[], season: now?.season ?? null, today: log_date, words: memoToday, limit: 2 },
+  ).map((r) => `- ${r.summary}`);
+  const memLines = hook === "오늘 메모" ? memoLines : selectMemory(mem.filter((r) => r.kind !== "pattern" || r.key.split("|")[1] === now?.season), { // 계절 패턴은 오늘 계절 것만
     tags: [top, ...others].filter(Boolean) as string[], season: now?.season ?? null, today: log_date,
     words: [yesterdayAnswer, ...recent].filter(Boolean).join(" "),
     used: new Set(careKnown ? [careKnown.key] : []), // 고리에 이미 쓴 돌봄 반응은 아래에서 또 쓰지 않음
@@ -215,7 +223,7 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
   }).map((r) => `- ${r.summary}`);
 
   const goal: Record<string, string> = {
-    "오늘 메모": `오늘 메모가 이 질문의 중심이에요. 메모 내용을 짧게(15자 안팎) 풀어 알아주고, 메모에서 이어지는 것 한 가지를 물어요.${top ? " 태그는 메모와 이어질 때만 곁들이세요." : ""} 메모에 이미 적은 이유나 사정은 다시 묻지 말고, 그다음(그게 자주 그러는지, 오늘 어땠는지, 무엇이 도움이 될지 등)을 물어요. 메모가 짧아 사정이 없으면 무슨 일이 있었는지 부드럽게 물어요. 최근 기록이나 지난 계절 이야기는 꺼내지 마세요.`,
+    "오늘 메모": `오늘 메모가 이 질문의 중심이에요. 메모 내용을 짧게(15자 안팎) 풀어 알아주고, 메모에서 이어지는 것 한 가지를 물어요.${memoLines.length ? " 아래 【이 사람에 대해 알고 있는 것】에 메모와 바로 이어지는 게 있으면(전에 짚은 이유, 해 본 돌봄과 그 반응) 그것과 이어서 물어도 돼요. 예: 전에 말한 이유가 오늘도 그랬는지, 해 본 돌봄을 이어가고 있는지. 억지로 잇지는 마세요." : ""}${top ? " 태그는 메모와 이어질 때만 곁들이세요." : ""} 메모에 이미 적은 이유나 사정은 다시 묻지 말고, 그다음(그게 자주 그러는지, 오늘 어땠는지, 무엇이 도움이 될지 등)을 물어요. 메모가 짧아 사정이 없으면 무슨 일이 있었는지 부드럽게 물어요. 최근 기록이나 지난 계절 이야기는 꺼내지 마세요.`,
     "어제 이어가기": "어제 답한 내용을 짧게 풀어 짚고, 오늘 고른 태그와 이어서 오늘은 어떤지 물어요. 오늘 태그가 어제도 있었다고 가정하지 마세요.",
     "지난 같은 계절": `지난 같은 계절에도 그랬다는 걸 짚고${pastAnswer ? ", 그때 적은 이유를 짧게 풀어 언급한 뒤 이번에도 비슷한지" : ", 이번엔 무슨 일이 있었는지"} 물어요.`,
     "원래 있는 증상": "평소에도 있다고 말한 증상이라는 걸 짧게 알아주고, 오늘은 평소보다 더했는지 물어요. 원인을 캐묻거나 보기를 나열하지 마세요. 그때 말한 증상과 오늘 태그가 다른 증상이면 섞지 마세요.",
