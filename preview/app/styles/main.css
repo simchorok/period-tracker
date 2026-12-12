@@ -1396,6 +1396,7 @@ html[data-mode="dark"] .consent-brand{color:#B9A8F0}
 .ch-reply span{font-size:12px; color:var(--t3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .ch-reply button{width:32px; height:32px; border:0; background:none; color:var(--t3); display:grid; place-items:center; cursor:pointer}
 .ch-reply button svg{width:16px; height:16px}
+.ch-learn i{background:var(--t3)}
 .ch-mem{margin:-4px 0 0 36px; font-size:11.5px; color:var(--t3); display:flex; align-items:center; gap:5px}
 .ch-mem i{width:6px; height:6px; border-radius:50%; background:var(--accent); opacity:.7; flex:0 0 auto}
 .ch-typing{display:flex; gap:4px; padding:15px 16px}
@@ -1530,3 +1531,16 @@ html[data-mode="dark"] .cal-code{background:rgba(255,255,255,.07); border-color:
 .trip-row-s{font-size:11.5px; color:var(--ink-52)}
 .trip-row-del{border:0; background:none; color:#A8544E; font-size:12.5px; cursor:pointer}
 html[data-mode="dark"] :is(.trip-input,.trip-row){background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.16)}
+
+/* 마이: 지금 내 목표 (작업 기획서 P) */
+.goal-card{margin:12px 0; padding:16px 18px; border-radius:24px; background:var(--surf); border:1px solid var(--surf-line)}
+.goal-card[hidden]{display:none}
+.goal-h{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
+.goal-h b{font-weight:600; font-size:14.5px; color:var(--t1)}
+.goal-h span{font-size:11.5px; color:var(--t3)}
+.goal-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 0}
+.goal-row div{min-width:0; display:flex; flex-direction:column; gap:2px}
+.goal-row b{font-weight:500; font-size:14px; color:var(--t1)}
+.goal-row span{font-size:12px; color:var(--t3)}
+.goal-off{flex:0 0 auto; padding:6px 12px; border-radius:99px; border:1px solid var(--surf-line); background:none; font-size:12.5px; color:var(--t2); cursor:pointer}
+.goal-empty{margin:10px 0 0; font-size:12.5px; line-height:1.6; color:var(--t3)}
