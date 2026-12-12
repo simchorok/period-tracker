@@ -25,9 +25,28 @@ function getTopPriorityTag(tags) {
 const Q_WAIT_SUB = '달이 오늘 질문을 고르고 있어요';
 let _qPrefetch = null;      // 진행 중인 생성 (같은 걸 두 번 부르지 않게)
 let _qSig = null;           // 지금 띠가 가리키는 기록 내용의 지문
+let _qPrefetchSig = null;   // 진행 중인 생성이 기준으로 삼은 지문
+const Q_REGEN_MAX = 3;      // 같은 날 기록이 바뀌어 다시 만드는 건 3번까지 (그다음은 띠를 누를 때)
+const Q_FAIL_WAIT = 10 * 60 * 1000; // 실패하면 10분 동안은 미리 만들지 않음
 
 function _qKey(date) { return (currentUser && date) ? `q_pre:${currentUser.id}:${date}` : null; }
-function _qSigOf(tags, memo) { return JSON.stringify([[...(tags || [])].sort(), String(memo || '').trim()]); }
+// 지문은 해시로만 둔다 (메모 원문을 따로 저장하지 않게)
+function _qSigOf(tags, memo) {
+  const str = JSON.stringify([[...(tags || [])].sort(), String(memo || '').trim()]);
+  let h1 = 0x811c9dc5, h2 = 5381;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) + c) | 0; }
+  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+}
+function _qMetaKey() { return currentUser ? `q_meta:${currentUser.id}` : null; }
+function _qMeta(date) {
+  try { const v = JSON.parse(localStorage.getItem(_qMetaKey()) || 'null'); return v && v.date === date ? v : { date, n: 0, failAt: 0 }; } catch (_) { return { date, n: 0, failAt: 0 }; }
+}
+function _qMetaSet(v) { try { localStorage.setItem(_qMetaKey(), JSON.stringify(v)); } catch (_) {} }
+// 로그아웃 때 이 기기의 질문·목표 캐시를 지움
+function questionCacheClear() {
+  try { Object.keys(localStorage).filter(k => k.startsWith('q_pre:') || k.startsWith('q_meta:') || k.startsWith('home_goal_preg:')).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+  currentQuestionText = null; currentQuestionDate = null; _qSig = null;
+}
 function _qLoad(date) {
   const k = _qKey(date);
   if (!k) return null;
@@ -66,8 +85,10 @@ function _qCyclePhase(date) {
 // 서버에 질문을 만들어 달라고 한다 (generate-question은 질문을 daily_logs.tag_question에도 저장)
 function prefetchQuestion() {
   if (!currentUser || !currentQuestionDate) return Promise.resolve(null);
-  if (_qPrefetch) return _qPrefetch;
+  // 진행 중인 생성이 예전 기록 기준이면 끝난 뒤 지금 기록으로 다시
+  if (_qPrefetch) return _qPrefetchSig === _qSig ? _qPrefetch : _qPrefetch.then(() => prefetchQuestion());
   const date = currentQuestionDate, tag = currentQuestionTag, sig = _qSig;
+  _qPrefetchSig = sig;
   _qPrefetch = (async () => {
     try {
       const { data, error } = await sb.functions.invoke('generate-question', {
@@ -84,6 +105,7 @@ function prefetchQuestion() {
     } catch (e) {
       // 실패하면 띠는 기본 문구로 두고, 띠를 누를 때 다시 시도
       if (date === currentQuestionDate && sig === _qSig) _qSetSub('달이 하루를 궁금해해요');
+      const m = _qMeta(date); m.failAt = Date.now(); _qMetaSet(m);
       return null;
     } finally {
       _qPrefetch = null;
@@ -118,7 +140,10 @@ function showQuestionBanner(logDate, allTags, hasMemo = false, memo = '', savedQ
     _qSetSub(_qTitleOf(savedQuestion, ''));
     return;
   }
-  // 처음이거나 기록이 바뀜 → 새로 만든다
+  // 처음이거나 기록이 바뀜 → 새로 만든다. 단 하루 재생성 횟수·실패 뒤 대기를 지킨다 (그 밖엔 띠를 누를 때 만듦)
+  const m = _qMeta(logDate);
+  if (m.n >= Q_REGEN_MAX || (m.failAt && Date.now() - m.failAt < Q_FAIL_WAIT)) { _qSetSub('달이 하루를 궁금해해요'); return; }
+  m.n += 1; _qMetaSet(m);
   _qSetSub(Q_WAIT_SUB);
   prefetchQuestion();
 }
