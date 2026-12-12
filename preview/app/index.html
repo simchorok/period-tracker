@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261212trip2">
+<link rel="stylesheet" href="styles/main.css?v=20261212trip3">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -244,7 +244,7 @@
       <!-- 달력 -->
       <section class="screen" id="tab-calendar" data-tab="calendar">
         <div class="cal-top">
-          <div class="sub-bar t-bar"><span class="sub-title">달력</span></div>
+          <div class="sub-bar t-bar"><span class="sub-title">달력</span><button class="trip-add-btn" onclick="tripOpenSheet()" aria-label="여행 일정 추가">✈ 여행 +</button></div>
         </div>
         <div class="cal-intro">
           <div class="head-sub center" id="calendar-sub">기록과 예측을 한눈에</div>
@@ -254,7 +254,6 @@
             <div class="legend-item"><span class="lg-dot ovulation"></span>배란일</div>
             <div class="legend-item"><span class="lg-dot fertile"></span>가임기</div>
           </div>
-          <button class="trip-add-btn" onclick="tripOpenSheet()">✈ 여행 일정</button>
         </div>
         <div class="calendar-scroll-wrap" id="calendar-scroll-wrap"></div>
       </section>
