@@ -469,8 +469,8 @@ function _shareRenderSheet() {
     ${toggles ? `<div class="shs-label">받는 사람에게 보여 줄 칸</div><div class="shs-toggles">${toggles}</div>` : ''}
     <div class="shs-preview share-view sv-preview" data-season="${escapeHtml(fin.seasonKey && SHARE_SEASON_LABEL[fin.seasonKey] ? fin.seasonKey : 'none')}">${renderShareHtml(fin, { preview: true })}</div>
     <div class="shs-actions">
+      <button class="sheet-cancel shs-close" onclick="closeShareSheet()">닫기</button>
       <button class="btn-save shs-send" onclick="_shareSend()">보내기</button>
-      <button class="sheet-cancel" onclick="closeShareSheet()">닫기</button>
     </div>
     <div class="shs-left">오늘 ${Math.max(0, SHARE_DAILY_LIMIT - _shareCount())}번 더 보낼 수 있어요</div>
   </div>`;
@@ -647,7 +647,7 @@ function renderShareHtml(snap, opts) {
   const dateTxt = snap.date ? `${Number(snap.date.slice(5, 7))}월 ${Number(snap.date.slice(8, 10))}일` : '';
   const dateLine = !dateTxt ? '' : stale ? `<div class="sv-date stale">${dateTxt}의 상태예요 · 며칠 전 공유</div>` : `<div class="sv-date">${dateTxt} 기준</div>`;
   const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12h15M13.4 5.9l6.1 6.1-6.1 6.1"/></svg>';
-  const cta = preview ? '' : `<button class="sv-cta" onclick="leaveShareView()"><span class="sv-cta-orb" aria-hidden="true"></span><span class="sv-cta-t">나도 달의 기록 시작하기</span><span class="sv-cta-go" aria-hidden="true">${ARROW}</span></button>`;
+  const cta = preview ? '' : `<button class="sv-cta" onclick="leaveShareView()"><span class="sv-cta-t">나도 달의 기록 시작하기</span></button>`;
 
   const noteHtml = snap.note ? `<div class="sv-card sv-note"><div class="sv-k">${name}님이 남긴 한 마디</div><p class="sv-insight">${escapeHtml(snap.note)}</p></div>` : '';
   const lineHtml = snap.line && !stale
@@ -705,7 +705,7 @@ function renderShareView() {
           <div class="sv-err-t">공유 링크를 읽을 수 없어요</div>
           <div class="sv-err-s">링크가 조금 잘렸을 수 있어요.<br>보낸 사람에게 다시 공유를 부탁해주세요.</div>
         </div>
-        <button class="sv-cta" onclick="leaveShareView()"><span class="sv-cta-orb" aria-hidden="true"></span><span class="sv-cta-t">달의 기록 둘러보기</span><span class="sv-cta-go" aria-hidden="true">${ARROW}</span></button>
+        <button class="sv-cta" onclick="leaveShareView()"><span class="sv-cta-t">달의 기록 둘러보기</span></button>
       </div>`;
     view.hidden = false;
     return;
