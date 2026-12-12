@@ -252,6 +252,9 @@ function renderInsight(records) {
   if (_forecastLoading === key) return;
 
   _forecastLoading = key;
+  // 하루 첫 진입엔 AI가 예보를 만드는 몇 초 동안 자리를 비워 두지 않고 스켈레톤을 보여 준다 (화면이 밀리지 않게)
+  body.innerHTML = '<div class="h-ins-skel" aria-label="오늘의 예보를 불러오는 중"><i></i><i></i><i class="s"></i></div>';
+  insightSync();
   (async () => {
     try {
       const { data, error } = await sb.functions.invoke('today-forecast', { body: { user_id: uid, date: today } });
