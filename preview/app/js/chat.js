@@ -321,32 +321,79 @@ function _chatBindRows(wrap) {
   });
 }
 
-// ── 마이 탭: 지금 내 목표 (작업 기획서 P) — 달이 대화에서 알게 된 목표를 보고 끄기만 ──
+// ── 마이 탭: 지금 내 목표 (작업 기획서 P) — 보고, 끄고, 메모 고치고, 칩으로 더하기 ──
+const GOAL_CHIPS = ['다이어트', '임신 준비', '운동·체력', '잠 개선', '마음 돌보기', '직접 적기'];
+const GOAL_MAX = 2, GOAL_NOTE_MAX = 200, GOAL_TITLE_MAX = 30;
+let _myGoals = [], _myGoalEdit = null; // _myGoalEdit: { goal, isNew }
 async function myGoalLoad() {
   const box = document.getElementById('my-goal');
   if (!box || typeof currentUser === 'undefined' || !currentUser) return;
   try {
     const d = await sb.functions.invoke('chat', { body: { user_id: currentUser.id, action: 'status' } });
     if (d.error) throw d.error;
+    _myGoalEdit = null;
     _myGoalPaint(Array.isArray(d.data && d.data.goals) ? d.data.goals : []);
   } catch (_) { box.hidden = true; }
+}
+function _goalName(g) { return g.goal === '직접 적기' ? (g.title || '내 목표') : g.goal; }
+function _myGoalEditor(goal, cur) {
+  const esc = escapeHtml, custom = goal === '직접 적기';
+  return `<div class="goal-edit">
+    ${custom ? `<input class="goal-title" type="text" maxlength="${GOAL_TITLE_MAX}" placeholder="예: 몸도 마음도 건강하게 살기" value="${esc((cur && cur.title) || '')}">` : ''}
+    <textarea class="goal-note" maxlength="${GOAL_NOTE_MAX}" rows="3" placeholder="${custom ? '자세히 적어 두면 달이 참고해요 (선택)' : '예: 2달 안에 55kg, 저녁은 가볍게'}">${esc((cur && cur.note) || '')}</textarea>
+    <div class="goal-edit-f"><span class="goal-cnt">${((cur && cur.note) || '').length}/${GOAL_NOTE_MAX}</span><span class="goal-msg"></span>
+      <button type="button" class="goal-cancel">취소</button><button type="button" class="goal-save">저장</button></div>
+  </div>`;
 }
 function _myGoalPaint(goals) {
   if (typeof homeGoalRemember === 'function') homeGoalRemember(goals);
   const box = document.getElementById('my-goal');
   const list = document.getElementById('my-goal-list');
   if (!box || !list) return;
+  _myGoals = goals;
   box.hidden = false;
-  const esc = escapeHtml;
-  list.innerHTML = goals.length
-    ? goals.map((g, i) => `<div class="goal-row"><div><b>${esc(g.goal)}</b>${g.note ? `<span>${esc(g.note)}</span>` : ''}</div><button type="button" class="goal-off" data-i="${i}">끄기</button></div>`).join('')
-    : '<p class="goal-empty">달과 이야기하다가 "다이어트 중이야"처럼 말하면, 달이 알아듣고 여기에 남겨 둬요.</p>';
+  const esc = escapeHtml, ed = _myGoalEdit;
+  let html = goals.map((g, i) => (ed && !ed.isNew && ed.goal === g.goal)
+    ? `<div class="goal-row"><div><b>${esc(_goalName(g))}</b></div></div>${_myGoalEditor(g.goal, g)}`
+    : `<div class="goal-row"><button type="button" class="goal-open" data-i="${i}"><b>${esc(_goalName(g))}</b><span>${g.note ? esc(g.note) : '메모 더하기'}</span></button><button type="button" class="goal-off" data-i="${i}">끄기</button></div>`).join('');
+  if (!goals.length && !(ed && ed.isNew)) html += '<p class="goal-empty">달과 이야기하다가 "다이어트 중이야"처럼 말하면 달이 알아듣고 남겨 둬요. 아래에서 직접 골라도 돼요.</p>';
+  if (ed && ed.isNew) html += `<div class="goal-row"><div><b>${esc(ed.goal === '직접 적기' ? '새 목표' : ed.goal)}</b></div></div>${_myGoalEditor(ed.goal, null)}`;
+  else if (goals.length < GOAL_MAX) {
+    const have = new Set(goals.map(g => g.goal));
+    html += `<div class="goal-chips">${GOAL_CHIPS.filter(c => !have.has(c)).map(c => `<button type="button" class="goal-chip" data-g="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>`;
+  } else html += `<p class="goal-empty">목표는 ${GOAL_MAX}개까지 둘 수 있어요. 바꾸려면 하나를 꺼 주세요.</p>`;
+  list.innerHTML = html;
   list.querySelectorAll('.goal-off').forEach(b => b.addEventListener('click', () => myGoalOff(goals[Number(b.dataset.i)].goal)));
+  list.querySelectorAll('.goal-open').forEach(b => b.addEventListener('click', () => { _myGoalEdit = { goal: goals[Number(b.dataset.i)].goal, isNew: false }; _myGoalPaint(_myGoals); }));
+  list.querySelectorAll('.goal-chip').forEach(b => b.addEventListener('click', () => { _myGoalEdit = { goal: b.dataset.g, isNew: true }; _myGoalPaint(_myGoals); }));
+  const edit = list.querySelector('.goal-edit');
+  if (edit) {
+    const note = edit.querySelector('.goal-note'), cnt = edit.querySelector('.goal-cnt');
+    note.addEventListener('input', () => { cnt.textContent = `${note.value.length}/${GOAL_NOTE_MAX}`; });
+    edit.querySelector('.goal-cancel').addEventListener('click', () => { _myGoalEdit = null; _myGoalPaint(_myGoals); });
+    edit.querySelector('.goal-save').addEventListener('click', () => myGoalSave(edit));
+    (edit.querySelector('.goal-title') || note).focus();
+  }
+}
+async function myGoalSave(edit) {
+  const ed = _myGoalEdit; if (!ed) return;
+  const msg = edit.querySelector('.goal-msg'), btn = edit.querySelector('.goal-save');
+  const t = edit.querySelector('.goal-title');
+  const title = t ? t.value.trim() : '';
+  if (t && !title) { msg.textContent = '목표 이름을 적어 주세요'; return; }
+  btn.disabled = true; msg.textContent = '';
+  try {
+    const d = await sb.functions.invoke('chat', { body: { user_id: currentUser.id, action: 'goal_set', goal: ed.goal, title, note: edit.querySelector('.goal-note').value.slice(0, GOAL_NOTE_MAX) } });
+    if (d.error) throw d.error;
+    _myGoalEdit = null;
+    _myGoalPaint(Array.isArray(d.data && d.data.goals) ? d.data.goals : []);
+  } catch (_) { btn.disabled = false; msg.textContent = '저장하지 못했어요'; }
 }
 async function myGoalOff(goal) {
   try {
     const d = await sb.functions.invoke('chat', { body: { user_id: currentUser.id, action: 'goal_off', goal } });
     if (d.error) throw d.error;
+    _myGoalEdit = null;
     _myGoalPaint(Array.isArray(d.data && d.data.goals) ? d.data.goals : []);
   } catch (_) {}
 }
