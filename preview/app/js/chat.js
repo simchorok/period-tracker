@@ -332,6 +332,7 @@ async function myGoalLoad() {
   } catch (_) { box.hidden = true; }
 }
 function _myGoalPaint(goals) {
+  if (typeof homeGoalRemember === 'function') homeGoalRemember(goals);
   const box = document.getElementById('my-goal');
   const list = document.getElementById('my-goal-list');
   if (!box || !list) return;
