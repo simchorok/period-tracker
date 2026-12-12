@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261213home">
+<link rel="stylesheet" href="styles/main.css?v=20261213chat">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -296,6 +296,7 @@
           <button class="ch-skip" id="chat-skip" type="button" onclick="chatSaveSetup(true)">건너뛰기</button>
           <button class="ch-skip" id="chat-forget" type="button" onclick="chatForgetToday()" hidden>오늘 대화 지우기</button>
         </div>
+        <div class="ch-reply" id="chat-reply" hidden><i></i><div><b id="chat-reply-who"></b><span id="chat-reply-ex"></span></div><button type="button" onclick="chatReplyCancel()" aria-label="답장 취소"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <div class="ch-in" id="chat-input-wrap">
           <div class="ch-box"><textarea id="chat-input" rows="1" maxlength="2100" placeholder="달에게 이야기하기" aria-label="달에게 보낼 메시지" oninput="chatInput()" onkeydown="chatKey(event)"></textarea><small id="chat-count" hidden></small></div>
           <button class="ch-send" id="chat-send" type="button" onclick="chatSend()" aria-label="보내기" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
@@ -347,6 +348,11 @@
               <div class="mypage-stat-label">상태 기록</div>
               <button class="stat-link" onclick="openRecordDetail('log')">전체보기</button>
             </div>
+          </div>
+
+          <div class="goal-card card" id="my-goal" hidden>
+            <div class="goal-h"><b>지금 내 목표</b><span>누르면 메모를 고칠 수 있어요</span></div>
+            <div id="my-goal-list"></div>
           </div>
 
           <div class="quiet-list flush">
@@ -841,8 +847,8 @@
 <script defer src="js/question-loader.js?v=20261209b"></script>
 <script defer src="js/questions.js?v=20261213home"></script>
 <script defer src="js/theme.js?v=20261213home"></script>
-<script defer src="js/ui.js?v=20261213home"></script>
-<script defer src="js/chat.js?v=20261209c"></script>
+<script defer src="js/ui.js?v=20261213chat"></script>
+<script defer src="js/chat.js?v=20261213c6"></script>
 <script defer src="js/report.js?v=20261206b"></script>
 <script defer src="js/share.js?v=20261212share7"></script>
 <script defer src="js/push.js?v=20261209p1"></script>

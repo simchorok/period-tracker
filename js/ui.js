@@ -334,6 +334,7 @@ function renderMypage() {
   set('mypage-avg-dur', records.length ? unitHtml(avgDur, '일') : blank);
   set('mypage-total-records', unitHtml(records.length, '회'));
   set('mypage-total-logs', unitHtml(Object.keys(logs).length, '일'));
+  if (typeof myGoalLoad === 'function') myGoalLoad();
 }
 
 /* ── 달력 ── */
