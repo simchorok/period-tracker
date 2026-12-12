@@ -303,7 +303,6 @@ function renderNavAvatar() {
 /* ── 마이페이지 렌더 ── */
 function renderMypage() {
   if (!currentUser) return;
-  if (typeof calRenderRow === 'function') calRenderRow();
   const avatar = document.getElementById('mypage-avatar');
   if (avatar) {
     if (currentUser.user_metadata?.avatar_url) {
