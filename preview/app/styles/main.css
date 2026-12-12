@@ -1550,7 +1550,7 @@ html[data-mode="dark"] :is(.trip-input,.trip-row){background:rgba(255,255,255,.0
 .h-text{top:40px}
 .h-dday{display:flex; align-items:baseline; gap:8px; margin:14px 0 0}
 .h-dday[hidden]{display:none}
-.h-dday-k{font-size:13px; color:var(--t3)}
+.h-dday-k{font-size:15px; color:var(--t2)}
 .h-dday-v{font-family:var(--serif); font-size:30px; line-height:1; color:var(--t1); letter-spacing:-.01em}
 .h-share-ic{position:absolute; right:22px; top:50px; width:40px; height:40px; padding:0; border-radius:50%; display:grid; place-items:center; cursor:pointer;
   background:var(--surf); border:1px solid var(--surf-line); box-shadow:var(--surf-shadow); color:var(--t2); z-index:2}
