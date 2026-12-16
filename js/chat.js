@@ -4,7 +4,10 @@
    · 상단 막대는 숫자 없이 used 비율로만 차오른다. 80%부터 진해지고, 100%면 꽉 찬 모양 + 입력창 대신 마무리 카드
    · 이어 보내기·끼어들기·답장 (작업 기획서 O): 달이 쓰는 중에도 보낼 수 있고, 마지막으로 보낸 뒤 1.5초 지나면 묶어서 보낸다.
      쓰는 중에 새 말이 오면 그 대답은 버리고(_chat.gen) 새 말까지 넣어 다시 요청. 기억은 화면에 남은 대답 것만 'keep'으로 저장.
-     말풍선을 길게 누르거나(폰) 옆으로 밀거나, 마우스를 올려 '답장'을 누르면 그 말을 인용해 보낸다. */
+     말풍선을 길게 누르거나(폰) 옆으로 밀거나, 마우스를 올려 '답장'을 누르면 그 말을 인용해 보낸다.
+   · 달이 먼저 묻기 (작업 기획서 [18]): 오늘의 질문은 오늘 대화의 첫 달 말풍선(ask: true)으로 들어온다.
+     그 질문에 이어 보낸 첫 말 묶음은 서버가 그날 기록에 한 번 남긴다(answer_saved). 하단 대화 탭 빨간 점은
+     달이 먼저 물었는데 아직 대화 탭을 안 열었을 때만 (chat_ask_unread:<uid> = 날짜). */
 const CHAT_BATCH_MS = 1500;
 const CHAT_MAX = 2000;
 const CHAT_COUNT_FROM = 1800;
@@ -14,7 +17,7 @@ const CHAT_PERSONA_Q = [
   { k: 'style', q: '힘들 때 뭐가 더 필요해요?', opts: [['들어주기', '그냥 들어주기'], ['해결책', '해결책 같이 찾기']], def: '들어주기' },
   { k: 'recall', q: '지난 기록 얘기는?', opts: [['먼저', '먼저 꺼내줘도 돼요'], ['물을때', '내가 물을 때만']], def: '물을때' },
 ];
-let _chat = { uid: null, day: null, msgs: [], used: 0, persona: null, personaSet: null, sending: false, loaded: false, setupOpen: false, pick: {}, gen: 0, timer: null, replyTo: null, failed: false };
+let _chat = { uid: null, day: null, msgs: [], used: 0, persona: null, personaSet: null, sending: false, loaded: false, setupOpen: false, pick: {}, gen: 0, timer: null, replyTo: null, failed: false, askWait: false };
 const _chatId = () => Math.random().toString(36).slice(2, 10);
 const _CHAT_ID_RE = /^[a-z0-9]{1,10}$/;
 
@@ -58,18 +61,43 @@ async function _chatCall(body) {
   return data;
 }
 
-// 하단 대화 탭의 '새로 생김' 점: 이 기기에서 한 번 들어가 보면 사라짐
+// 하단 대화 탭 빨간 점: 달이 오늘 먼저 질문을 올렸는데 아직 대화 탭을 안 열었을 때만
+function _chatUid() { return (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null; }
+function _chatUnreadKey(uid) { return `chat_ask_unread:${uid}`; }
 function chatNewDot() {
   const d = document.getElementById('chat-new-dot');
   if (!d) return;
-  let seen = false;
-  try { seen = localStorage.getItem('chat_seen') === '1'; } catch (_) {}
-  d.hidden = seen;
+  const uid = _chatUid();
+  let on = false;
+  try { on = !!uid && localStorage.getItem(_chatUnreadKey(uid)) === getTodayStr(); } catch (_) {}
+  d.hidden = !on;
 }
 document.addEventListener('DOMContentLoaded', chatNewDot);
+function _chatTabOpen() { const t = document.getElementById('tab-chat'); return !!(t && t.classList.contains('active')); }
+
+// 오늘의 질문이 도착하면 오늘 대화의 첫 달 말풍선으로 넣는다 (questions.js가 부름).
+// 아직 답하지 않은 질문이 있으면 새 질문으로 바꾸고, 이미 답했으면 그날은 더 넣지 않는다.
+function chatAskArrived(date, q) {
+  const uid = _chatUid();
+  const text = String(q || '').trim();
+  if (!uid || !text || date !== getTodayStr()) return;
+  const live = _chat.uid === uid && _chat.day === date;
+  const st = live ? { msgs: _chat.msgs, used: _chat.used } : _chatLoadLocal(uid, date);
+  const i = st.msgs.findIndex(m => m.ask);
+  let changed = false;
+  if (i < 0) { st.msgs.push({ id: _chatId(), role: 'assistant', content: text, ask: true }); changed = true; }
+  else if (st.msgs[i].content !== text && !st.msgs.slice(i + 1).some(m => m.role === 'user')) { st.msgs[i].content = text; changed = true; }
+  if (!changed) return;
+  try { localStorage.setItem(_chatKey(uid, date), JSON.stringify({ msgs: st.msgs, used: st.used || 0 })); } catch (_) {}
+  if (_chatTabOpen()) { if (live) _chatPaint(); else renderChat(); }
+  else { try { localStorage.setItem(_chatUnreadKey(uid), date); } catch (_) {} chatNewDot(); }
+}
+// 띠를 눌렀는데 질문이 아직 만들어지는 중이면 달이 쓰는 모양을 보여 줌
+function chatAskWaiting(on) { _chat.askWait = !!on; if (_chatTabOpen()) _chatPaint(); }
 
 function renderChat() {
-  try { localStorage.setItem('chat_seen', '1'); } catch (_) {}
+  const uid0 = _chatUid();
+  try { if (uid0) localStorage.removeItem(_chatUnreadKey(uid0)); localStorage.removeItem('chat_seen'); } catch (_) {}
   chatNewDot();
   const uid = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
   if (!uid) return;
@@ -102,7 +130,7 @@ function _chatNeedConsent() {
     return;
   }
   _openConsent(currentUser).then(ok => {
-    if (ok) { _chat.loaded = false; renderChat(); }
+    if (ok) { _chat.loaded = false; renderChat(); if (typeof questionAfterConsent === 'function') questionAfterConsent(); }
   });
 }
 
@@ -138,7 +166,7 @@ function _chatPaint() {
 
   // 대화
   const esc = escapeHtml;
-  const items = [{ id: 'hi', role: 'assistant', content: _chatGreeting() }, ..._chat.msgs];
+  const items = _chatItems();
   const byId = Object.fromEntries(items.map(m => [m.id, m]));
   const quote = (m) => {
     const t = m.reply_to && byId[m.reply_to];
@@ -152,17 +180,25 @@ function _chatPaint() {
     if (m.role === 'user') return `<div class="ch-row ch-row-me" data-id="${m.id}">${quote(m)}<div class="ch-line">${replyBtn(m)}<div class="ch-m ch-me">${body}</div></div></div>`;
     const memo = (m.saved || []).map(s => `<div class="ch-mem"><i></i>기억해 둘게요 · ${esc(s)}</div>`).join('')
       + (m.learned || []).map(s => `<div class="ch-mem ch-learn"><i></i>알게 됐어요 · ${esc(s)}</div>`).join('');
-    return `<div class="ch-row ch-row-ai" data-id="${m.id}">${quote(m)}<div class="ch-ai"><span class="ch-av" aria-hidden="true"></span><div class="ch-m">${body}</div>${replyBtn(m)}</div></div>${memo}`;
+    const kick = m.ask ? '<div class="ch-ask-k">오늘 기록을 보고 달이 먼저 물어봐요</div>' : '';
+    return `${kick}<div class="ch-row ch-row-ai" data-id="${m.id}">${quote(m)}<div class="ch-ai"><span class="ch-av" aria-hidden="true"></span><div class="ch-m">${body}</div>${replyBtn(m)}</div></div>${memo}`;
   }).join('')
     + (_chat.failed && last && last.role === 'user' ? '<button type="button" class="ch-fail" onclick="chatRetry()">보내지 못했어요 · 다시 보내기</button>' : '')
-    + (_chat.sending || _chat.timer ? '<div class="ch-ai"><span class="ch-av" aria-hidden="true"></span><div class="ch-m ch-typing" aria-label="달이 쓰는 중"><i></i><i></i><i></i></div></div>' : '');
+    + (_chat.sending || _chat.timer || _chat.askWait ? '<div class="ch-ai"><span class="ch-av" aria-hidden="true"></span><div class="ch-m ch-typing" aria-label="달이 쓰는 중"><i></i><i></i><i></i></div></div>' : '');
   _chatBindRows(wrap);
   wrap.scrollTop = wrap.scrollHeight;
   _chatPaintReply();
 
   input.hidden = full;
   done.hidden = !full;
+  // 달의 질문에 아직 답하지 않았으면 첫 답이 기록에 남는다는 안내
+  const hint = document.getElementById('chat-ask-hint');
+  if (hint) { const ai = _chat.msgs.findIndex(m => m.ask); hint.hidden = full || ai < 0 || _chat.msgs.slice(ai + 1).some(m => m.role === 'user'); }
   _chatSyncInput();
+}
+// 화면에 그릴 말: 달이 먼저 물은 질문으로 시작하면 인사는 빼고, 아니면 인사부터
+function _chatItems() {
+  return _chat.msgs[0] && _chat.msgs[0].ask ? [..._chat.msgs] : [{ id: 'hi', role: 'assistant', content: _chatGreeting() }, ..._chat.msgs];
 }
 
 function _chatPaintSetup() {
@@ -256,6 +292,7 @@ async function _chatFlush() {
       lastAi.saved = Array.isArray(d.saved) ? d.saved.slice(0, 3).map(String) : [];
       lastAi.learned = Array.isArray(d.learned) ? d.learned.slice(0, 1).map(String) : [];
     }
+    if (d.answer_saved && typeof questionAnswered === 'function') questionAnswered();
     if (d.persona_changed) _chatCall({ action: 'status' }).then(s => { _chat.persona = s.persona || _chat.persona; }).catch(() => {});
     // 화면에 확정된 대답의 기억만 저장
     if (d.keep && Array.isArray(d.keep.items) && lastAi) {
@@ -287,7 +324,7 @@ function chatReplyCancel() { _chat.replyTo = null; _chatPaintReply(); }
 function _chatPaintReply() {
   const el = document.getElementById('chat-reply');
   if (!el) return;
-  const items = [{ id: 'hi', role: 'assistant', content: _chatGreeting() }, ..._chat.msgs];
+  const items = _chatItems();
   const t = _chat.replyTo && items.find(m => m.id === _chat.replyTo);
   el.hidden = !t || _chat.used >= 1;
   if (!t) return;
