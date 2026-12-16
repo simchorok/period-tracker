@@ -140,6 +140,8 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
   const sleepTwo = sleepToday && qLongSleep(hY, avgSleep) && qTired(yLog);
   // 같은 고리는 3일에 한 번까지 (어제·그제 질문이 이미 이 고리였으면 쉼)
   const sleepAsked = [1, 2].some((off) => qAskedSleep(byDate.get(qStr(D - off))));
+  // 생리 중(겨울) 생리 통증이 있는 날은 피곤이 자연스러워 '생리 중 비교'를 먼저 (비교 테스트 12/16: 생리 첫날에 잠 질문이 끼어듦)
+  const painNow = tagsToday.some((t) => /생리통|복통|허리|유방통/.test(t));
   const sleepMismatch = sleepToday && !sleepAsked;
   const sleepFact = !sleepToday ? "" : sleepTwo
     ? `어제 ${hY}시간, 오늘 ${hToday}시간 잤는데 이틀 다 피곤하거나 처졌어요${pastHours.length >= 7 ? ` (평소 평균 ${avgSleep}시간)` : ""}.`
@@ -234,7 +236,7 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
   // 오늘 메모가 잠·피곤 이야기면 수면 사실을 한 줄 곁들임
   const memoSleep = !!memoToday && sleepToday && /(잠|잤|자고|자서|졸려|졸리|수면|피곤|피로|처져|처지|방전)/.test(memoToday);
   if (memoToday) { hook = "오늘 메모"; hookFact = `오늘 이렇게 메모했어요: "${memoToday}"${memoSleep ? ` (참고: ${sleepFact})` : ""}`; }
-  else if (sleepMismatch) { hook = "잤는데 피곤"; hookFact = sleepFact; }
+  else if (sleepMismatch && !(now?.season === "겨울" && painNow)) { hook = "잤는데 피곤"; hookFact = sleepFact; }
   else if (yesterdayAnswer) { hook = "어제 이어가기"; hookFact = `어제 질문에 이렇게 답했어요: "${yesterdayAnswer.slice(0, 60)}"`; }
   else if (chronic) { hook = "원래 있는 증상"; hookFact = `'${top}'는 이 사람이 원래(평소에도) 있다고 말한 증상이에요.${chronicSaid ? ` 그때 이렇게 적었어요: "${chronicSaid}"` : ""}`; }
   else if (seasonFact) { hook = "지난 같은 계절"; hookFact = `${seasonFact}${pastAnswer ? ` 그때 이유를 묻자 이렇게 답했어요: "${pastAnswer}"` : ""}`; }
@@ -274,7 +276,7 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
 
   const goal: Record<string, string> = {
     "오늘 메모": `오늘 메모가 이 질문의 중심이에요. 메모 내용을 짧게(15자 안팎) 풀어 알아주고, 메모에서 이어지는 것 한 가지를 물어요.${memoLines.length ? " 아래 【이 사람에 대해 알고 있는 것】에 메모와 바로 이어지는 게 있으면(전에 짚은 이유, 해 본 돌봄과 그 반응) 그것과 이어서 물어도 돼요. 예: 전에 말한 이유가 오늘도 그랬는지, 해 본 돌봄을 이어가고 있는지. 억지로 잇지는 마세요." : ""}${top ? " 태그는 메모와 이어질 때만 곁들이세요." : ""} 메모에 이미 적은 이유나 사정은 다시 묻지 말고, 그다음(그게 자주 그러는지, 오늘 어땠는지, 무엇이 도움이 될지 등)을 물어요. 메모가 짧아 사정이 없으면 무슨 일이 있었는지 부드럽게 물어요. 최근 기록이나 지난 계절 이야기는 꺼내지 마세요.`,
-    "잤는데 피곤": "평소보다 넉넉히 잤는데도 피곤했다는 걸 잔 시간과 함께 짧게 알아주고, 무엇 때문일지 짐작 가는 게 있는지 물어요. 보기는 두세 개만(자다 깸·꿈, 늦게 잠듦, 몸이 무거움, 생리 전후 등 이 사람 기록에 맞는 것). 이유를 단정하거나 병명·진단을 말하지 마세요.",
+    "잤는데 피곤": "평소보다 넉넉히 잤는데도 피곤했다는 걸 잔 시간과 함께 짧게 알아주고, 무엇 때문일지 짐작 가는 게 있는지 물어요. 보기는 두세 개만 자연스러운 말로 이어서(예: "자다 자주 깼는지, 늦게 잠들었는지, 몸이 무거운 느낌이었는지"). 낱말을 가운뎃점으로 나열하지 마세요. 이유를 단정하거나 병명·진단을 말하지 마세요.",
     "어제 이어가기": "어제 답한 내용을 짧게 풀어 짚고, 오늘 고른 태그와 이어서 오늘은 어떤지 물어요. 오늘 태그가 어제도 있었다고 가정하지 마세요.",
     "지난 같은 계절": `지난 같은 계절에도 그랬다는 걸 짚고${pastAnswer ? ", 그때 적은 이유를 짧게 풀어 언급한 뒤 이번에도 비슷한지" : ", 이번엔 무슨 일이 있었는지"} 물어요.`,
     "원래 있는 증상": "평소에도 있다고 말한 증상이라는 걸 짧게 알아주고, 오늘은 평소보다 더했는지 물어요. 원인을 캐묻거나 보기를 나열하지 마세요. 그때 말한 증상과 오늘 태그가 다른 증상이면 섞지 마세요.",
