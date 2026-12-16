@@ -2,7 +2,7 @@
 import { selectMemory, type MemRow } from "../_shared/memory.ts";
 const claudeApiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
 export const MODEL_V2 = "claude-haiku-5-5"; // v2 리포트 모델 (응답 앞에 thinking 블록이 올 수 있어 텍스트 블록만 읽음)
-export const ENGINE = "2026-12-12.v17"; // 리포트에 저장되는 엔진 버전 (기억 비교 시 규칙 차이 판단)
+export const ENGINE = "2026-12-16.v18"; // 리포트에 저장되는 엔진 버전 (기억 비교 시 규칙 차이 판단)
 export type ReportOpts = { model?: string; memory?: MemRow[] | null };
 
 // ── v2 리포트 엔진 (작업 기획서 A의 analyze-cycle-lab v11에서 옮겨옴) ──
@@ -214,11 +214,17 @@ export async function buildReportV2(db: any, user_id: string, periods: { start_d
   const byDayAll = new Map(placed.map((p) => [p.day, p]));
   const KW = ["회식", "야근", "회사", "출근", "휴일", "주말", "감기", "몸살", "약속", "여행", "스트레스", "시험", "마감", "술"];
   const kwOf = (p: Placed) => KW.filter((k) => `${p.tag_answer ?? ""} ${p.memo ?? ""}`.includes(k));
+  // 충분히 잤는데 피곤 (작업 기획서 [18]): 9시간 이상이거나 본인 평균 +1시간 이상(7시간 이상일 때) 잤는데 잠 '피곤해요' 또는 기운이 처짐
+  const hrsOf = (p: Placed) => { const h = Number(p.sleep_hours); return p.sleep_hours !== null && p.sleep_hours !== undefined && Number.isFinite(h) && h > 0 ? h : null; };
+  const okHrs = placed.map(hrsOf).filter((h): h is number => h !== null && h >= 3 && h <= 16);
+  const avgSleep = okHrs.length >= 7 ? okHrs.reduce((a, b) => a + b, 0) / okHrs.length : 8;
+  const longButTired = (p: Placed) => { const h = hrsOf(p); return h !== null && h >= 7 && (h >= 9 || h >= avgSleep + 1) && (p.sleep_quality === "피곤해요" || (p.energyScore !== null && p.energyScore <= 2)); };
   const dayNote = (p: Placed) => {
     const n: string[] = [];
     if ((p.etc ?? []).includes("술 마심")) n.push("술 마심");
     if ((p.etc ?? []).includes("운동함")) n.push("운동함");
-    if (p.sleep_quality === "피곤해요") n.push("잠을 피곤하게 잠");
+    if (longButTired(p)) n.push(`수면 ${hrsOf(p)}시간으로 충분히 잤는데도 피곤함`);
+    else if (p.sleep_quality === "피곤해요") n.push("잠을 피곤하게 잠");
     if (p.sleep_hours !== null && p.sleep_hours !== undefined && Number(p.sleep_hours) < 6) n.push(`수면 ${p.sleep_hours}시간`);
     if (p.energyScore) n.push(`에너지 '${ENERGY_WORD[p.energyScore]}'`);
     const sym = (p.symptom ?? []).filter(usable); if (sym.length) n.push(sym.join("·"));

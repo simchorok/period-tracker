@@ -30,7 +30,7 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const claudeApiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
 
-export const CENGINE = "2026-12-13.c6b";
+export const CENGINE = "2026-12-16.c7";
 const CMODEL = "claude-haiku-5-5";
 // Haiku 5.5 가격(프롬프트 10만 토큰 이하, 2026-12-09 확인): 입력 $0.10, 출력 $0.50, 캐시 읽기 $0.01 /100만 토큰
 // → 토큰 1개당 마이크로 달러: 입력 0.10, 출력 0.50, 캐시 읽기 0.01, 캐시 쓰기 0.125
@@ -175,7 +175,10 @@ async function signKeep(user_id: string, day: string, items: unknown[]) {
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${user_id}|${day}|${JSON.stringify(items)}`));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-type Log = { log_date: string; mood: string[] | null; symptom: string[] | null; energy: string[] | null; memo: string | null; tag_answer: string | null };
+type Log = { log_date: string; mood: string[] | null; symptom: string[] | null; energy: string[] | null; memo: string | null; tag_answer: string | null; tag_question?: string | null; sleep_hours?: number | string | null; sleep_quality?: string | null };
+// 작업 기획서 [18]: 오늘의 질문은 달이 대화에서 먼저 건네는 첫 말. 그 질문에 한 첫 답 묶음만 그날 기록(tag_answer)에 남김
+const ANSWER_MAX = 500;
+const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
 // ── 기억 후보 검사 ──
 const ITEM_KINDS: Record<string, string> = { cause: "cause", stmt: "stmt", care: "care_result" };
@@ -217,6 +220,7 @@ ${extra.goals.length ? extra.goals.map((g) => `- ${g.goal === GOAL_CUSTOM ? `본
 
 【대답 규칙】
 - 공감 → (있다면) 기록·기억 근거 한 줄 → (필요하면) 작은 제안 하나${extra.goals.some((g) => g.goal === GOAL_CUSTOM) ? "\n- 이번 말이 몸·마음·감정·먹는 것·잠·피로·운동에 관한 거면, 공감 다음에 위 '본인이 정한 목표'와 이어 주는 문장을 꼭 하나 넣기(빠뜨리면 안 돼요)" : ""}
+- [달이 오늘 먼저 건넨 질문]이 있으면 대화는 그 질문에서 시작했어요. 사용자의 첫 말은 그 질문에 대한 답이니, 답을 알아주고 이어서 이야기하기. 같은 질문을 다시 하지 않기
 - 대답을 습관처럼 질문으로 끝내지 않기. 상황을 더 알아야 도울 수 있을 때만 질문하고, 그때도 한 번에 하나만. 질문 없이 끝나는 대답이 기본이에요
 - 오늘 대화에서 이미 꺼낸 기억·기록 근거는 다시 꺼내지 않기. 같은 근거를 되풀이하지 말고, 새로 할 말이 없으면 공감만으로 충분해요
 - 숫자는 아래 [기억]·[최근 기록]·목표, 사용자가 한 말에 있는 것만. 숫자를 지어내거나 바꾸지 않기
@@ -486,8 +490,9 @@ if (!(globalThis as any).__CHAT_NO_SERVE) Deno.serve(async (req) => {
       }
       return { role, content };
     }).filter((m) => m.content.trim());
-    // 앞쪽이 달의 말로 시작하면 빼고, 같은 역할이 이어지면 합침 (API 규칙)
-    while (turns.length && turns[0].role === "assistant") turns.shift();
+    // 앞쪽이 달의 말로 시작하면 빼고, 같은 역할이 이어지면 합침 (API 규칙). 뺀 달의 첫 말은 아래 맥락에 따로 넣음
+    const leadAssistant: string[] = [];
+    while (turns.length && turns[0].role === "assistant") leadAssistant.push(turns.shift()!.content);
     const msgs: Turn[] = [];
     for (const t of turns) { const last = msgs[msgs.length - 1]; if (last && last.role === t.role) last.content += "\n" + t.content; else msgs.push({ ...t }); }
     const lastMsg = msgs[msgs.length - 1];
@@ -522,14 +527,21 @@ if (!(globalThis as any).__CHAT_NO_SERVE) Deno.serve(async (req) => {
       .order("start_date", { ascending: false }).limit(3);
     const season = seasonOf(today, periods ?? [], avg);
     const from = new Date((dayNum(today) - 2) * 86400000).toISOString().slice(0, 10);
-    const { data: logs } = await db.from("daily_logs").select("log_date, mood, symptom, energy, memo, tag_answer")
+    const { data: logs } = await db.from("daily_logs").select("log_date, mood, symptom, energy, memo, tag_answer, tag_question, sleep_hours, sleep_quality")
       .eq("user_id", user_id).gte("log_date", from).lte("log_date", today).order("log_date");
     const logLines = ((logs ?? []) as Log[]).map((l) => {
       const tags = [...(l.mood ?? []), ...(l.symptom ?? []), ...(l.energy ?? [])].filter((t) => t !== "보통이에요");
       const note = `${l.memo ?? ""} ${l.tag_answer ?? ""}`.trim().slice(0, 120);
-      return `- ${l.log_date === today ? "오늘" : l.log_date}: ${tags.join(", ") || "태그 없음"}${note ? ` / 메모·답: ${note}` : ""}`;
+      const h = Number(l.sleep_hours), hasH = l.sleep_hours != null && Number.isFinite(h) && h > 0;
+      const sleep = hasH || l.sleep_quality ? ` / 잠: ${[hasH ? `${h}시간` : "", l.sleep_quality ?? ""].filter(Boolean).join(", ")}` : "";
+      return `- ${l.log_date === today ? "오늘" : l.log_date}: ${tags.join(", ") || "태그 없음"}${sleep}${note ? ` / 메모·답: ${note}` : ""}`;
     });
     const forecast = typeof body?.forecast === "string" ? body.forecast.replace(/[\r\n]+/g, " ").slice(0, 300) : "";
+    // 달이 먼저 건넨 오늘의 질문: 서버가 그날 기록에 저장해 둔 질문(tag_question)과 같은 말일 때만 인정
+    const todayLog = ((logs ?? []) as Log[]).find((l) => l.log_date === today);
+    const openerQ = String(todayLog?.tag_question ?? "").trim();
+    const openerIdx = openerQ ? raw.findIndex((m) => m?.role === "assistant" && sameText(String(m?.content ?? ""), openerQ)) : -1;
+    const opener = openerIdx >= 0 ? openerQ : "";
 
     // 지금 내 목표 + 배운 대화 결
     const goals = await loadGoals();
@@ -560,7 +572,7 @@ if (!(globalThis as any).__CHAT_NO_SERVE) Deno.serve(async (req) => {
     const picked = selectMemory(mem.filter((r) => !stmts.includes(r)), { season: season ?? null, tags: todayTags, words: `${recentUser} ${goalWords}`, today, limit: 12 - stmts.length });
     const memLines = [...stmts, ...picked].map((r) => `- ${r.summary}${r.source === "chat" ? " (대화에서)" : ""}`);
 
-    const context = `[오늘] ${today}${season ? ` · 사이클 계절: ${season}` : ""}
+    const context = `[오늘] ${today}${season ? ` · 사이클 계절: ${season}` : ""}${opener ? `\n[달이 오늘 먼저 건넨 질문] ${opener.slice(0, 200)}` : ""}${!opener && leadAssistant.length ? `\n[달이 먼저 한 말] ${leadAssistant.join(" ").replace(/\s+/g, " ").slice(0, 200)}` : ""}
 [오늘 예보] ${forecast || "없음"}
 [기억]
 ${memLines.join("\n") || "- 아직 없음"}
@@ -646,8 +658,21 @@ ${logLines.join("\n") || "- 최근 3일 기록 없음"}`;
       }, { onConflict: "user_id,kind,key" });
     }
 
+    // 오늘의 질문 첫 답: 달의 첫 질문 바로 뒤에 이어 보낸 사용자 말 묶음을, 그날 기록에 답이 아직 없을 때 한 번만 저장
+    let answerSaved = false;
+    if (opener && !String(todayLog?.tag_answer ?? "").trim()) {
+      const ans: string[] = [];
+      for (let i = openerIdx + 1; i < Math.min(raw.length, openerIdx + 1 + MAX_TURNS) && raw[i]?.role !== "assistant"; i++) { const c = String(raw[i]?.content ?? "").trim(); if (c) ans.push(c); }
+      const answer = ans.join("\n").slice(0, ANSWER_MAX);
+      if (answer) {
+        const { data: up } = await db.from("daily_logs").update({ tag_answer: answer }).eq("user_id", user_id).eq("log_date", today)
+          .eq("tag_question", openerQ).is("tag_answer", null).select("log_date");
+        answerSaved = !!up?.length;
+      }
+    }
+
     const replies = parsed.replies as { text: string; reply_to?: string }[];
-    return okRes({ reply: replies.map((x) => x.text).join("\n\n"), replies, saved: [...goalLines, ...saved].slice(0, 3), keep, learned: learned.slice(0, 1), persona_changed: changed > 0, used, engine: CENGINE });
+    return okRes({ reply: replies.map((x) => x.text).join("\n\n"), replies, saved: [...goalLines, ...saved].slice(0, 3), keep, learned: learned.slice(0, 1), persona_changed: changed > 0, answer_saved: answerSaved, used, engine: CENGINE });
   } catch {
     return errorRes("서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500);
   }

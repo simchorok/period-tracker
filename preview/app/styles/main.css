@@ -1397,6 +1397,10 @@ html[data-mode="dark"] .consent-brand{color:#B9A8F0}
 .ch-reply button{width:32px; height:32px; border:0; background:none; color:var(--t3); display:grid; place-items:center; cursor:pointer}
 .ch-reply button svg{width:16px; height:16px}
 .ch-learn i{background:var(--t3)}
+/* 달이 먼저 묻기 (작업 기획서 [18]) */
+.ch-ask-k{margin:0 0 -4px 36px; font-size:11.5px; color:var(--accent); font-weight:600}
+.ch-ask-hint{flex:0 0 auto; margin:0 22px 6px; font-size:11.5px; color:var(--t3)}
+.ch-ask-hint[hidden]{display:none}
 .ch-mem{margin:-4px 0 0 36px; font-size:11.5px; color:var(--t3); display:flex; align-items:center; gap:5px}
 .ch-mem i{width:6px; height:6px; border-radius:50%; background:var(--accent); opacity:.7; flex:0 0 auto}
 .ch-typing{display:flex; gap:4px; padding:15px 16px}

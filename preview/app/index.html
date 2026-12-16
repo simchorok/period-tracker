@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261212share7">
+<link rel="stylesheet" href="styles/main.css?v=20261216ask">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -183,14 +183,14 @@
           </div>
         </div>
 
-        <!-- 오늘의 질문: 첫 화면 맨 위(리포트 띠보다 위)에 두어 질문이 온 걸 바로 알게 한다 -->
+        <!-- 오늘의 질문: 첫 화면 맨 위(리포트 띠보다 위). [18]부터 누르면 대화 탭으로 가서 달이 먼저 묻는다 -->
         <div class="h-qtop" id="question-banner">
           <button class="h-qtop-open" onclick="openQuestionModal()">
             <span class="h-qtop-ic" aria-hidden="true"><i></i></span>
-            <span class="h-report-tx"><span class="h-report-k">오늘의 질문</span><span class="h-report-t" id="question-sub">달이 하루를 궁금해해요</span></span>
+            <span class="h-report-tx"><span class="h-report-k">달이 물어볼 게 있대요</span><span class="h-report-t" id="question-sub">달이 하루를 궁금해해요</span></span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
           </button>
-          <button class="h-qtop-x" onclick="dismissQuestionBanner()" aria-label="오늘의 질문 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+          <button class="h-qtop-x" onclick="dismissQuestionBanner()" aria-label="달의 질문 띠 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
         </div>
 
         <button class="h-report" id="home-report" onclick="openReport()" hidden>
@@ -298,6 +298,7 @@
           <button class="ch-skip" id="chat-forget" type="button" onclick="chatForgetToday()" hidden>오늘 대화 지우기</button>
         </div>
         <div class="ch-reply" id="chat-reply" hidden><i></i><div><b id="chat-reply-who"></b><span id="chat-reply-ex"></span></div><button type="button" onclick="chatReplyCancel()" aria-label="답장 취소"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <p class="ch-ask-hint" id="chat-ask-hint" hidden>첫 답은 오늘 기록에 남아 리포트에 쓰여요</p>
         <div class="ch-in" id="chat-input-wrap">
           <div class="ch-box"><textarea id="chat-input" rows="1" maxlength="2100" placeholder="달에게 이야기하기" aria-label="달에게 보낼 메시지" oninput="chatInput()" onkeydown="chatKey(event)"></textarea><small id="chat-count" hidden></small></div>
           <button class="ch-send" id="chat-send" type="button" onclick="chatSend()" aria-label="보내기" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
@@ -708,26 +709,6 @@
     </div>
   </div>
 
-  <!-- ───────── 오늘의 질문 ───────── -->
-  <div class="question-backdrop" id="question-modal">
-    <div class="question-modal">
-      <button class="icon-close q-close" onclick="closeQuestionModal()" aria-label="닫기">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-      <div id="question-loading" role="status" aria-live="polite">
-        <canvas class="q-sphere" id="question-sphere" aria-hidden="true"></canvas>
-        <div class="q-loading-text" id="question-line">오늘 남긴 기록을 읽고 있어요</div>
-      </div>
-      <div id="question-content" style="display:none;">
-        <div class="q-kicker">오늘의 질문</div>
-        <div class="question-text" id="question-text"></div>
-        <textarea class="question-answer-input" id="question-answer" placeholder="짧아도 괜찮아요. 생각나는 대로 적어주세요." maxlength="500"></textarea>
-        <div class="question-answer-hint">여기 적은 내용이 다음 리포트 분석에 반영돼요.</div>
-        <button class="btn-save q-save" id="question-save-btn" onclick="saveQuestionAnswer()">저장할게요</button>
-      </div>
-    </div>
-  </div>
-
   <!-- ───────── 월간 사이클 리포트 ───────── -->
   <div class="report-backdrop" id="report-backdrop" onclick="closeReportOutside(event)">
     <div class="report-sheet" id="report-sheet">
@@ -843,12 +824,11 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="js/config.js?v=20261212share1"></script>
 <script defer src="js/auth.js?v=20261209p1"></script>
-<script defer src="js/records.js?v=20261209p1"></script>
-<script defer src="js/question-loader.js?v=20261209b"></script>
-<script defer src="js/questions.js?v=20261209b"></script>
+<script defer src="js/records.js?v=20261216ask"></script>
+<script defer src="js/questions.js?v=20261216ask"></script>
 <script defer src="js/theme.js?v=20261129c"></script>
 <script defer src="js/ui.js?v=20261212c"></script>
-<script defer src="js/chat.js?v=20261209c"></script>
+<script defer src="js/chat.js?v=20261216ask"></script>
 <script defer src="js/report.js?v=20261206b"></script>
 <script defer src="js/share.js?v=20261212share7"></script>
 <script defer src="js/push.js?v=20261209p1"></script>
