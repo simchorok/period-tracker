@@ -1,4 +1,6 @@
-/* 달의 기록 — 오늘의 질문: 홈 진입 행, 질문 생성(Edge Function), 답변 저장 */
+/* 달의 기록 — 오늘의 질문: 홈 띠, 질문 생성(Edge Function).
+   작업 기획서 [18]: 질문 창은 없애고, 만든 질문을 '달과 이야기' 오늘 대화의 첫 말풍선으로 넣는다(chat.js chatAskArrived).
+   첫 답은 대화로 보내면 서버(chat)가 그날 기록(tag_answer)에 한 번만 남긴다. */
 
 // 부정 태그 우선순위
 const QUESTION_TAG_PRIORITY = [
@@ -31,8 +33,8 @@ const Q_FAIL_WAIT = 10 * 60 * 1000; // 실패하면 10분 동안은 미리 만�
 
 function _qKey(date) { return (currentUser && date) ? `q_pre:${currentUser.id}:${date}` : null; }
 // 지문은 해시로만 둔다 (메모 원문을 따로 저장하지 않게)
-function _qSigOf(tags, memo) {
-  const str = JSON.stringify([[...(tags || [])].sort(), String(memo || '').trim()]);
+function _qSigOf(tags, memo, sleep = '') {
+  const str = JSON.stringify([[...(tags || [])].sort(), String(memo || '').trim(), String(sleep || '')]);
   let h1 = 0x811c9dc5, h2 = 5381;
   for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) + c) | 0; }
   return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
@@ -44,7 +46,7 @@ function _qMeta(date) {
 function _qMetaSet(v) { try { localStorage.setItem(_qMetaKey(), JSON.stringify(v)); } catch (_) {} }
 // 로그아웃 때 이 기기의 질문·목표 캐시를 지움
 function questionCacheClear() {
-  try { Object.keys(localStorage).filter(k => k.startsWith('q_pre:') || k.startsWith('q_meta:') || k.startsWith('home_goal_preg:')).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+  try { Object.keys(localStorage).filter(k => k.startsWith('q_pre:') || k.startsWith('q_meta:') || k.startsWith('chat_ask_unread:') || k.startsWith('home_goal_preg:')).forEach(k => localStorage.removeItem(k)); } catch (_) {}
   currentQuestionText = null; currentQuestionDate = null; _qSig = null;
 }
 function _qLoad(date) {
@@ -97,6 +99,7 @@ function prefetchQuestion() {
       if (error || !data || typeof data.question !== 'string') throw error || new Error('no question');
       const title = typeof data.title === 'string' ? data.title.slice(0, 30) : '';
       _qSave(date, { sig, q: data.question, title });
+      if (typeof chatAskArrived === 'function') chatAskArrived(date, data.question);
       if (date === currentQuestionDate && sig === _qSig) {
         currentQuestionText = data.question;
         _qSetSub(_qTitleOf(data.question, title));
@@ -114,15 +117,15 @@ function prefetchQuestion() {
   return _qPrefetch;
 }
 
-// 태그가 없어도 오늘 메모가 있으면 질문을 띄운다 (서버가 메모를 최우선으로 읽음)
-// savedQuestion: 서버에 이미 저장된 오늘 질문(다른 기기에서 만든 것 포함)
-function showQuestionBanner(logDate, allTags, hasMemo = false, memo = '', savedQuestion = null) {
+// 태그가 없어도 오늘 메모나 잠 기록이 있으면 질문을 띄운다 (서버가 메모를 최우선으로, 그다음 '잤는데 피곤'을 봄)
+// savedQuestion: 서버에 이미 저장된 오늘 질문(다른 기기에서 만든 것 포함). sleep: 잠 시간·질 지문용 문자열
+function showQuestionBanner(logDate, allTags, hasMemo = false, memo = '', savedQuestion = null, sleep = '') {
   const topTag = getTopPriorityTag(allTags);
-  if (!topTag && !hasMemo) return;
+  if (!topTag && !hasMemo && !sleep) return;
   currentQuestionDate = logDate;
   currentQuestionTag = topTag;
   currentQuestionText = null;
-  _qSig = _qSigOf(allTags, memo);
+  _qSig = _qSigOf(allTags, memo, sleep);
   const banner = document.getElementById('question-banner');
   if (banner) banner.classList.add('show');
 
@@ -131,6 +134,7 @@ function showQuestionBanner(logDate, allTags, hasMemo = false, memo = '', savedQ
     // 같은 기록으로 이미 만든 질문 → 다시 부르지 않음
     currentQuestionText = saved.q;
     _qSetSub(_qTitleOf(saved.q, saved.title));
+    if (typeof chatAskArrived === 'function') chatAskArrived(logDate, saved.q);
     return;
   }
   if (!saved && savedQuestion) {
@@ -138,6 +142,7 @@ function showQuestionBanner(logDate, allTags, hasMemo = false, memo = '', savedQ
     currentQuestionText = savedQuestion;
     _qSave(logDate, { sig: _qSig, q: savedQuestion, title: '' });
     _qSetSub(_qTitleOf(savedQuestion, ''));
+    if (typeof chatAskArrived === 'function') chatAskArrived(logDate, savedQuestion);
     return;
   }
   // 처음이거나 기록이 바뀜 → 새로 만든다. 단 하루 재생성 횟수·실패 뒤 대기를 지킨다 (그 밖엔 띠를 누를 때 만듦)
@@ -167,7 +172,7 @@ async function checkQuestionBanner() {
   if (localStorage.getItem(`question_dismissed_${today}`)) { clearQuestionBanner(); return; }
 
   const { data } = await sb.from('daily_logs')
-    .select('mood, symptom, energy, memo, tag_question, tag_answer')
+    .select('mood, symptom, energy, memo, tag_question, tag_answer, sleep_hours, sleep_quality')
     .eq('user_id', currentUser.id)
     .eq('log_date', today)
     .maybeSingle();
@@ -175,104 +180,56 @@ async function checkQuestionBanner() {
   if (!data) { clearQuestionBanner(); return; }
   const allTags = [...(data.mood||[]), ...(data.symptom||[]), ...(data.energy||[])];
   const hasMemo = !!data.memo?.trim();
-  if ((allTags.length || hasMemo) && !data.tag_answer) {
+  const sleep = questionSleepSig(data.sleep_hours, data.sleep_quality);
+  if ((allTags.length || hasMemo || sleep) && !data.tag_answer) {
     // 이미 같은 기록으로 띠를 띄운 상태면 그대로 (홈을 다시 열 때마다 새로 부르지 않음)
-    if (currentQuestionDate === today && _qSig === _qSigOf(allTags, data.memo) && (currentQuestionText || _qPrefetch)) {
+    if (currentQuestionDate === today && _qSig === _qSigOf(allTags, data.memo, sleep) && (currentQuestionText || _qPrefetch)) {
       const b = document.getElementById('question-banner'); if (b) b.classList.add('show');
       return;
     }
-    showQuestionBanner(today, allTags, hasMemo, data.memo || '', data.tag_question || null);
+    showQuestionBanner(today, allTags, hasMemo, data.memo || '', data.tag_question || null, sleep);
   } else {
     clearQuestionBanner();
   }
 }
 
-let _questionGenerating = false;
+// 잠 기록 지문 (시간·질). 둘 다 없으면 빈 문자열
+function questionSleepSig(hours, quality) {
+  const h = Number(hours);
+  return (hours != null && Number.isFinite(h) && h > 0) || quality ? `${hours ?? ''}|${quality ?? ''}` : '';
+}
 
+// 띠를 누르면 대화 탭으로. 질문이 아직이면 달이 쓰는 모양을 보여 주다가 첫 말풍선으로 넣는다.
+// AI 대화 동의가 없으면 대화 탭이 동의 창을 띄우고(renderChat → _chatNeedConsent), 동의하면 questionAfterConsent로 다시 만든다.
+let _questionOpening = false;
 async function openQuestionModal() {
   if (!currentUser) return;
-
   if (!currentQuestionDate) {
-    showToast('오늘 상태를 남기면 달이 질문을 보내요');
+    showToast('오늘 상태를 남기면 달이 먼저 말을 걸어요');
     return;
   }
-
-  const modal = document.getElementById('question-modal');
-  modal.classList.add('open');
-
-  const showText = () => {
-    document.getElementById('question-loading').style.display = 'none';
-    document.getElementById('question-content').style.display = 'block';
-    document.getElementById('question-text').textContent = currentQuestionText;
-  };
-  if (currentQuestionText) {
-    showText();
-    document.getElementById('question-answer').value = '';
-    return;
-  }
-
-  if (_questionGenerating) return;
-  _questionGenerating = true;
-
-  const loadingEl = document.getElementById('question-loading');
-  // 지난번 실패 문구가 남아 있으면 로딩 화면(3D 달 구슬)으로 되돌린다
-  if (!loadingEl.dataset.html) loadingEl.dataset.html = loadingEl.innerHTML;
-  else loadingEl.innerHTML = loadingEl.dataset.html;
-  loadingEl.style.display = 'block';
-  if (typeof QuestionLoader !== 'undefined') {
-    QuestionLoader.start(document.getElementById('question-sphere'), document.getElementById('question-line'));
-  }
-  document.getElementById('question-content').style.display = 'none';
-  document.getElementById('question-answer').value = '';
-
+  switchTab('chat');
+  if (currentQuestionText) { if (typeof chatAskArrived === 'function') chatAskArrived(currentQuestionDate, currentQuestionText); return; }
+  if (_questionOpening) return;
+  _questionOpening = true;
+  if (typeof chatAskWaiting === 'function') chatAskWaiting(true);
   try {
-    // 미리 만드는 중이면 그걸 기다리고, 없으면 지금 만든다
     const q = await prefetchQuestion();
-    if (!q) throw new Error('질문 없음');
-    currentQuestionText = q;
-    document.getElementById('question-text').textContent = currentQuestionText;
-    // 구슬이 환하게 밝아지는 마무리 후 질문을 보여 준다
-    if (typeof QuestionLoader !== 'undefined') await QuestionLoader.finish();
-    if (typeof QuestionLoader !== 'undefined') QuestionLoader.stop();
-    if (!document.getElementById('question-modal').classList.contains('open')) return;
-    showText();
-  } catch(e) {
-    console.error('질문 생성 오류:', e);
-    if (typeof QuestionLoader !== 'undefined') QuestionLoader.stop();
-    document.getElementById('question-loading').innerHTML =
-      '<div style="text-align:center;padding:20px;color:rgba(30,34,46,.6);font-size:15px;line-height:1.9;">질문을 불러오지 못했어요.<br>잠시 후 다시 시도해주세요.</div>';
+    if (q) { currentQuestionText = q; if (typeof chatAskArrived === 'function') chatAskArrived(currentQuestionDate, q); }
   } finally {
-    _questionGenerating = false;
+    _questionOpening = false;
+    if (typeof chatAskWaiting === 'function') chatAskWaiting(false);
   }
 }
-
-function closeQuestionModal() {
-  if (typeof QuestionLoader !== 'undefined') QuestionLoader.stop();
-  document.getElementById('question-modal').classList.remove('open');
-  currentQuestionText = null;
-  dismissQuestionBanner();
+// 동의를 막 마쳤으면 질문을 다시 만들어 본다 (동의 전엔 서버가 질문을 만들지 않음)
+function questionAfterConsent() {
+  if (!currentQuestionDate || currentQuestionText) return;
+  const m = _qMeta(currentQuestionDate); m.failAt = 0; _qMetaSet(m);
+  openQuestionModal();
 }
-
-async function saveQuestionAnswer() {
-  if (!currentUser || !currentQuestionDate || !currentQuestionText) return;
-  const answer = document.getElementById('question-answer').value.trim();
-
-  const btn = document.getElementById('question-save-btn');
-  btn.textContent = '저장 중...';
-  btn.disabled = true;
-
-  try {
-    await sb.from('daily_logs').upsert({
-      user_id: currentUser.id,
-      log_date: currentQuestionDate,
-      tag_question: currentQuestionText,
-      tag_answer: answer || null,
-    }, { onConflict: 'user_id,log_date' });
-  } catch(e) {
-    console.error('답변 저장 오류:', e);
-  }
-
-  btn.textContent = '저장할게요';
-  btn.disabled = false;
-  closeQuestionModal();
+// 대화로 첫 답이 그날 기록에 남았으면 띠를 내린다
+function questionAnswered() {
+  const today = getTodayStr();
+  try { if (typeof logs !== 'undefined' && logs[today]) logs[today].tag_answer = logs[today].tag_answer || '1'; } catch (_) {}
+  clearQuestionBanner();
 }
