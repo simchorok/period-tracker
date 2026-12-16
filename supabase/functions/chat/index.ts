@@ -662,7 +662,7 @@ ${logLines.join("\n") || "- 최근 3일 기록 없음"}`;
     let answerSaved = false;
     if (opener && !String(todayLog?.tag_answer ?? "").trim()) {
       const ans: string[] = [];
-      for (let i = openerIdx + 1; i < raw.length && raw[i]?.role !== "assistant"; i++) { const c = String(raw[i]?.content ?? "").trim(); if (c) ans.push(c); }
+      for (let i = openerIdx + 1; i < Math.min(raw.length, openerIdx + 1 + MAX_TURNS) && raw[i]?.role !== "assistant"; i++) { const c = String(raw[i]?.content ?? "").trim(); if (c) ans.push(c); }
       const answer = ans.join("\n").slice(0, ANSWER_MAX);
       if (answer) {
         const { data: up } = await db.from("daily_logs").update({ tag_answer: answer }).eq("user_id", user_id).eq("log_date", today)
