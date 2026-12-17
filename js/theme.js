@@ -239,8 +239,8 @@ function renderInsight(records) {
   }
   const today = getTodayStr();
   const info = seasonInfoAt(records, today);
-  // 예정일이 지났으면 예보를 쉬어 감 (계절이 맞지 않음)
-  if (!info || info.over) { (body.innerHTML = '', insightSync()); return; }
+  // 예정일이 지나도 예보는 매일 (가을 끝으로 이어 감, 2026-12-17 사용자 지시)
+  if (!info) { (body.innerHTML = '', insightSync()); return; }
   const uid = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : null;
   if (!uid || typeof sb === 'undefined') { (body.innerHTML = '', insightSync()); return; }
 
