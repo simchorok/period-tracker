@@ -3,7 +3,7 @@
 // 계절 계산·증상 묶음은 리포트·질문 엔진과 같은 규칙. 오늘 이전 기록만 사용(아침에 보는 예보).
 
 export const FMODEL = "claude-haiku-5-5";
-export const FENGINE = "2026-12-17.f3";
+export const FENGINE = "2026-12-17.f4";
 
 export type FLog = { log_date: string; mood: string[] | null; symptom: string[] | null; energy: string[] | null;
   memo: string | null; tag_question: string | null; tag_answer: string | null };
@@ -102,9 +102,16 @@ export function pickForecast(inp: FInput) {
   });
   const where = (day: number) => {
     for (let i = cyc.length - 1; i >= 0; i--) if (day >= cyc[i].s) {
-      const n = day - cyc[i].s + 1; if (n > cyc[i].len) return null;
+      const n = day - cyc[i].s + 1;
+      // 예정일이 지나도 지금 사이클은 '가을 끝'으로 이어 감 (2026-12-17 사용자 지시: 예정일이 지나도 예보는 매일)
+      // 지난 사이클은 실제 다음 생리까지라 여기에 걸리지 않음
+      if (n > cyc[i].len) {
+        if (i !== cyc.length - 1) return null;
+        const sp = spans(cyc[i].len, cyc[i].pd)[3];
+        return { ci: i, n, season: sp[0], sday: n - sp[1] + 1, sLen: sp[2] - sp[1] + 1, toEnd: 0, late: n - cyc[i].len };
+      }
       const sp = spans(cyc[i].len, cyc[i].pd).find(([, a, b]) => n >= a && n <= b)!;
-      return { ci: i, n, season: sp[0], sday: n - sp[1] + 1, sLen: sp[2] - sp[1] + 1, toEnd: cyc[i].len - n };
+      return { ci: i, n, season: sp[0], sday: n - sp[1] + 1, sLen: sp[2] - sp[1] + 1, toEnd: cyc[i].len - n, late: 0 };
     }
     return null;
   };
@@ -265,6 +272,8 @@ export async function buildForecast(inp: FInput, callAI: (msgs: { role: string; 
   }
 
   if (f.reaction) fact += ` 그 제안 뒤의 반응: "${f.reaction}"`;
+  // 예정일이 지난 날: 늦어진다는 사실만 담담하게 (걱정·원인 추측 금지)
+  if (f.now.late > 0) { fact += ` 예상한 생리일이 ${f.now.late}일 지났어요.`; goal += " 예정일이 지났다는 건 굳이 말하지 않아도 되고, 말한다면 담담하게만. 늦어지는 이유를 추측하거나 걱정시키지 말 것."; }
   if (f.premonition) { fact += ` 이 사람이 짚은 생리 전 신호: "${f.premonition}"`; goal += " 생리 전 신호는 맞는 줄에 짧게 녹여도 좋아요 (새 줄을 늘리지 말 것)."; }
   const prompt = `당신은 '달의 기록' 앱 홈 화면의 '오늘의 예보'를 써요. 이 사람의 지난 기록을 오래 지켜본 다정한 친구가 아침에 건네는 날씨 예보처럼.
 
