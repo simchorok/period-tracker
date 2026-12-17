@@ -3,7 +3,7 @@ import { canonTag, chronicTags, selectMemory, type MemRow } from "../_shared/mem
 
 // ── 오늘의 질문 v2: 코드가 기억에서 질문 고리 하나를 고르고, AI는 말로 풀기만 ──
 export const QMODEL = "claude-haiku-5-5";
-export const QENGINE = "2026-12-16.q9";
+export const QENGINE = "2026-12-17.q10";
 
 const qDay = (s: string) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 const qStr = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10);
@@ -153,7 +153,8 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
   // ── 사이클·계절 (리포트 엔진과 같은 계산) ──
   const P = (periods ?? []) as { start_date: string; end_date: string }[];
   const lens: number[] = [];
-  for (let k = Math.max(0, P.length - 7); k < P.length - 1; k++) { const l = qDay(P[k + 1].start_date) - qDay(P[k].start_date); if (l >= 18 && l <= 45) lens.push(l); }
+  // 지금 사이클 길이는 전체 기록 평균 (홈 D-day·달력 예정일과 같은 규칙: 10~60일 간격만, 2026-12-17 사용자 결정)
+  for (let k = 0; k < P.length - 1; k++) { const l = qDay(P[k + 1].start_date) - qDay(P[k].start_date); if (l > 10 && l < 60) lens.push(l); }
   const avgLen = lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : 28;
   const cyc = P.map((p, k) => {
     const s = qDay(p.start_date), next = k + 1 < P.length ? qDay(P[k + 1].start_date) : null;
