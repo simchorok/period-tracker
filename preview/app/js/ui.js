@@ -92,13 +92,14 @@ function seasonBounds(cycle, periodDays) {
   ].filter(s => s.to >= s.from);
 }
 
-// 서버와 같은 주기 길이: 최근 7번의 생리 사이 간격 중 18~45일만 평균 (없으면 28일)
+// 서버와 같은 주기 길이: 전체 기록의 생리 사이 간격 중 10~60일만 평균 (없으면 28일)
+// 홈 D-day·달력 예정일(calcAvgCycle)과 같은 규칙 (2026-12-17 사용자 결정: 전체 기록 평균)
 function serverCycleLen(records) {
   const s = [...(records || [])].filter(r => r && r.start).sort((a, b) => a.start > b.start ? 1 : -1);
   const lens = [];
-  for (let k = Math.max(0, s.length - 7); k < s.length - 1; k++) {
+  for (let k = 0; k < s.length - 1; k++) {
     const l = dateDiff(s[k + 1].start, s[k].start);
-    if (l >= 18 && l <= 45) lens.push(l);
+    if (l > 10 && l < 60) lens.push(l);
   }
   return lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : 28;
 }
