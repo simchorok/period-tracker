@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dal-ui-girok-v37';
+const CACHE_NAME = 'dal-ui-girok-v38';
 const ASSETS = [
   '/period-tracker/',
   '/period-tracker/index.html',
