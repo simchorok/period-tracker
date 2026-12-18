@@ -1565,10 +1565,13 @@ html[data-mode="dark"] :is(.trip-input,.trip-row){background:rgba(255,255,255,.0
 /* ── 메인 홈 미니멀 리뉴얼 (작업 기획서 Q) ── */
 .h-hero{height:214px}
 .h-text{top:40px}
-.h-dday{display:flex; align-items:baseline; gap:8px; margin:14px 0 0}
+/* D-day: 알약 칩 (12/18 사용자 선택 시안 B) */
+.h-dday{display:inline-flex; align-items:center; gap:8px; margin:16px 0 0; padding:8px 16px 8px 12px; border-radius:999px;
+  background:var(--surf); border:1px solid var(--surf-line); box-shadow:var(--surf-shadow)}
+.h-dday::before{content:""; width:8px; height:8px; border-radius:50%; background:#F0A23C; flex:0 0 auto}
 .h-dday[hidden]{display:none}
-.h-dday-k{font-size:15px; color:var(--t2)}
-.h-dday-v{font-family:var(--serif); font-size:30px; line-height:1; color:var(--t1); letter-spacing:-.01em}
+.h-dday-k{font-size:13.5px; color:var(--t2)}
+.h-dday-v{font-size:15px; font-weight:700; color:var(--t1)}
 .h-share-ic{position:absolute; right:22px; top:50px; width:40px; height:40px; padding:0; border-radius:50%; display:grid; place-items:center; cursor:pointer;
   background:var(--surf); border:1px solid var(--surf-line); box-shadow:var(--surf-shadow); color:var(--t2); z-index:2}
 .h-share-ic[hidden]{display:none}
