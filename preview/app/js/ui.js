@@ -217,8 +217,8 @@ async function updateStatus() {
       if (inPeriod) { k = '생리'; v = `${dayOfCycle}일째`; }
       else if (diff === null) { k = ''; v = ''; }
       else if (diff > 0) { k = '생리까지'; v = `D-${diff}`; }
-      else if (diff === 0) { k = '생리'; v = '예정일'; }
-      else { k = '예정일에서'; v = `${Math.abs(diff)}일 지남`; }
+      else if (diff === 0) { k = '생리'; v = 'D-day'; }
+      else { k = '예정일'; v = `D+${Math.abs(diff)}`; }
       ddayEl.innerHTML = v ? `<span class="h-dday-k">${k}</span><span class="h-dday-v">${v}</span>` : '';
       ddayEl.hidden = !v;
     }
