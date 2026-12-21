@@ -47,6 +47,8 @@ async function signOut() {
   if (typeof questionCacheClear === 'function') questionCacheClear();
   await sb.auth.signOut();
   currentUser = null;
+  _enteringUserId = null;
+  _hideLoadError();
   showLoginScreen();
 }
 
@@ -86,16 +88,21 @@ async function showApp(user) {
   if (!user) return;
 
   const isSameUser = currentUser && currentUser.id === user.id;
+  // 로그인 이벤트가 한꺼번에 두 번 오면 앱 진입도 두 번 돌았다 → 같은 회원이 진행 중이면 한 번만
+  const isEntering = _enteringUserId === user.id;
 
   hideSplash();
   const login = document.getElementById('login-screen');
   if (login) { login.classList.remove('show'); login.style.display = ''; }
   document.getElementById('app-main').classList.add('show');
 
-  if (isSameUser) return;
+  if (isSameUser || isEntering) return;
+  _enteringUserId = user.id;
 
   // 가입 동의를 받기 전에는 currentUser를 두지 않는다 → 기록 불러오기·AI 호출이 시작되지 않음
-  const agreed = await ensureConsent(user);
+  let agreed = false;
+  try { agreed = await ensureConsent(user); }
+  finally { if (!agreed) _enteringUserId = null; }
   if (!agreed) return;
   currentUser = user;
   if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
@@ -109,14 +116,8 @@ async function showApp(user) {
       .then(() => {}).catch(() => {});
 
     // 데이터 로드 (캐시로 먼저 그리고, DB 응답 뒤 다시 맞춘다)
-    // 로그인 확인이 나머지 스크립트(records.js 등)보다 먼저 끝날 수 있어, 모두 실행된 뒤에 부른다
-    if (typeof loadAllData !== 'function') {
-      await new Promise((resolve) => {
-        if (document.readyState === 'complete') resolve();
-        else document.addEventListener('DOMContentLoaded', resolve, { once: true });
-      });
-    }
-    await loadAllData();
+    // 기록 파일(records.js)이 늦거나 못 오면, 전에는 영영 기다리며 빈 홈('기록을 시작해보세요')만 보였다 → 기다림에 한도를 두고 실패하면 안내
+    await _loadDataSafely();
     await loadNickname();
     if (typeof renderNavAvatar === 'function') renderNavAvatar();
     if (document.getElementById('tab-mypage').classList.contains('active')) renderMypage();
@@ -125,6 +126,76 @@ async function showApp(user) {
   } catch (e) {
     console.warn('[auth] 데이터 로드 실패:', e && e.message);
     try { updateStatus(); } catch (_) {}
+    _showLoadError();
+  }
+}
+
+/* ── 기록 불러오기: 기다림 한도 + 실패 안내 ── */
+let _enteringUserId = null;
+const LOADER_WAIT_MS = 8000;   // 기록 파일이 실행되기를 기다리는 최대 시간
+const DATA_LOAD_MS = 15000;    // 기록을 서버에서 받아오는 최대 시간
+
+function _waitForLoader(ms) {
+  return new Promise((resolve) => {
+    if (typeof loadAllData === 'function') return resolve(true);
+    const started = Date.now();
+    const t = setInterval(() => {
+      if (typeof loadAllData === 'function') { clearInterval(t); resolve(true); }
+      else if (Date.now() - started > ms) { clearInterval(t); resolve(false); }
+    }, 100);
+  });
+}
+
+async function _loadDataSafely() {
+  if (!(await _waitForLoader(LOADER_WAIT_MS))) throw new Error('기록 파일을 불러오지 못함');
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('기록 불러오기 시간 초과')), DATA_LOAD_MS);
+  });
+  try { await Promise.race([loadAllData(), timeout]); }
+  finally { clearTimeout(timer); }
+}
+
+// 다른 화면 파일이 없어도 뜨도록 이 파일 안에서 직접 만든다(토스트는 ui.js에 있어 못 쓸 수 있음)
+function _showLoadError() {
+  let el = document.getElementById('load-error');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'load-error';
+    el.setAttribute('role', 'alert');
+    el.style.cssText = 'position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 16px);z-index:9999;'
+      + 'display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;'
+      + 'background:#2A2540;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.18)';
+    const msg = document.createElement('span');
+    msg.style.flex = '1';
+    msg.textContent = '기록을 불러오지 못했어요. 기록은 안전하게 남아 있어요.';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '다시 시도';
+    btn.style.cssText = 'flex:none;border:0;border-radius:999px;padding:8px 14px;background:#fff;color:#2A2540;font-size:14px;font-weight:600';
+    btn.addEventListener('click', _retryLoad);
+    el.append(msg, btn);
+    document.body.appendChild(el);
+  }
+  el.hidden = false;
+}
+
+function _hideLoadError() {
+  const el = document.getElementById('load-error');
+  if (el) el.hidden = true;
+}
+
+async function _retryLoad() {
+  // 기록 파일 자체가 없으면 새로고침 말고는 방법이 없다
+  if (typeof loadAllData !== 'function') { location.reload(); return; }
+  _hideLoadError();
+  try {
+    await ensureFreshSession();
+    await _loadDataSafely();
+    if (document.getElementById('tab-mypage')?.classList.contains('active') && typeof renderMypage === 'function') renderMypage();
+  } catch (e) {
+    console.warn('[auth] 다시 불러오기 실패:', e && e.message);
+    _showLoadError();
   }
 }
 
@@ -229,6 +300,7 @@ async function deleteAccount() {
   try { await sb.auth.signOut({ scope: 'local' }); } catch (_) {}
   currentUser = null;
   _consentUserId = null;
+  _enteringUserId = null;
   localStorage.clear();
   const c = document.getElementById('consent');
   if (c) c.hidden = true;
