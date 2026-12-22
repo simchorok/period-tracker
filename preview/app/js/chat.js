@@ -162,7 +162,8 @@ function _chatPaint() {
   const showSetup = _chat.setupOpen;
   setup.hidden = !showSetup;
   wrap.hidden = showSetup;
-  if (showSetup) { _chatPaintSetup(); input.hidden = true; done.hidden = true; return; }
+  const hint = document.getElementById('chat-ask-hint');
+  if (showSetup) { _chatPaintSetup(); input.hidden = true; done.hidden = true; if (hint) hint.hidden = true; return; }
 
   // 대화
   const esc = escapeHtml;
@@ -192,7 +193,6 @@ function _chatPaint() {
   input.hidden = full;
   done.hidden = !full;
   // 달의 질문에 아직 답하지 않았으면 첫 답이 기록에 남는다는 안내
-  const hint = document.getElementById('chat-ask-hint');
   if (hint) { const ai = _chat.msgs.findIndex(m => m.ask); hint.hidden = full || ai < 0 || _chat.msgs.slice(ai + 1).some(m => m.role === 'user'); }
   _chatSyncInput();
 }
@@ -204,7 +204,7 @@ function _chatItems() {
 function _chatPaintSetup() {
   const box = document.getElementById('chat-setup-qs');
   const cur = { ...(_chat.persona || {}), ..._chat.pick };
-  box.innerHTML = CHAT_PERSONA_Q.map(q => `<div class="ch-q"><h3>${q.q}</h3><div class="ch-chips">${
+  box.innerHTML = CHAT_PERSONA_Q.map(q => `<div class="ch-sq"><h3>${q.q}</h3><div class="ch-chips">${
     q.opts.map(([v, label]) => `<button type="button" class="ch-chip${(cur[q.k] || q.def) === v ? ' on' : ''}" onclick="chatPick('${q.k}','${v}')" aria-pressed="${(cur[q.k] || q.def) === v}">${label}</button>`).join('')
   }</div></div>`).join('');
   const forget = document.getElementById('chat-forget');
