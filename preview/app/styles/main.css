@@ -1427,10 +1427,11 @@ html[data-mode="dark"] .consent-brand{color:#B9A8F0}
 .ch-hi .ch-av{width:54px; height:54px}
 .ch-hi h2{margin:12px 0 4px; font:400 21px/1.35 var(--serif); color:var(--t1)}
 .ch-hi p{margin:0; font-size:13px; color:var(--t3)}
-.ch-q{margin-top:14px}
-.ch-q h3{margin:0 0 8px; font-size:13.5px; font-weight:600; color:var(--t1)}
+/* 답장 인용(.ch-q)과 이름이 겹치지 않게 ch-sq */
+.ch-sq{margin-top:16px}
+.ch-sq h3{margin:0 0 8px; font-size:13.5px; font-weight:600; color:var(--t1)}
 .ch-chips{display:flex; flex-wrap:wrap; gap:6px}
-.ch-chip{min-height:40px; padding:0 14px; border-radius:999px; cursor:pointer; font-size:14px; background:var(--surf); border:1px solid var(--surf-line); color:var(--t2)}
+.ch-chip{flex:1 1 0; min-height:42px; padding:0 8px; white-space:nowrap; border-radius:999px; cursor:pointer; font-size:14px; background:var(--surf); border:1px solid var(--surf-line); color:var(--t2)}
 .ch-chip.on{background:var(--strong); border-color:var(--strong); color:var(--on-strong)}
 .ch-go{display:block; width:100%; margin-top:18px; height:52px; border:0; border-radius:999px; cursor:pointer; background:var(--strong); color:var(--on-strong); font-size:15px; font-weight:500}
 .ch-skip{display:block; margin:8px auto 0; min-height:40px; padding:0 14px; border:0; background:none; cursor:pointer; font-size:13px; color:var(--t3)}
