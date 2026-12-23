@@ -2,6 +2,12 @@
 
 let currentUser = null;
 
+// 나머지 스크립트(records.js·ui.js·trips.js 등)가 모두 실행된 시점.
+// 이 파일은 defer라 항상 DOMContentLoaded 전에 실행되므로 여기서 걸어 두면 놓치지 않는다
+const _scriptsReady = document.readyState === 'complete'
+  ? Promise.resolve()
+  : new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+
 /* ── 스플래시: 세션 로드와 병행하고, 최소 노출 시간 뒤 자연스럽게 걷힌다 ── */
 const SPLASH_MIN_MS = 1700;
 const _splashT0 = Date.now();
@@ -97,6 +103,8 @@ async function showApp(user) {
   // 가입 동의를 받기 전에는 currentUser를 두지 않는다 → 기록 불러오기·AI 호출이 시작되지 않음
   const agreed = await ensureConsent(user);
   if (!agreed) return;
+  // 로그인·동의 확인이 나머지 스크립트보다 먼저 끝나면 온보딩·닉네임·여행·알림이 빠지므로 기다린다
+  await _scriptsReady;
   currentUser = user;
   if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
 
@@ -109,13 +117,6 @@ async function showApp(user) {
       .then(() => {}).catch(() => {});
 
     // 데이터 로드 (캐시로 먼저 그리고, DB 응답 뒤 다시 맞춘다)
-    // 로그인 확인이 나머지 스크립트(records.js 등)보다 먼저 끝날 수 있어, 모두 실행된 뒤에 부른다
-    if (typeof loadAllData !== 'function') {
-      await new Promise((resolve) => {
-        if (document.readyState === 'complete') resolve();
-        else document.addEventListener('DOMContentLoaded', resolve, { once: true });
-      });
-    }
     await loadAllData();
     await loadNickname();
     if (typeof renderNavAvatar === 'function') renderNavAvatar();
