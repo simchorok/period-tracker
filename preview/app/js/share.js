@@ -2,6 +2,7 @@
    공유 링크는 기존 라이브 공유 뷰(https://simchorok.github.io/period-tracker/?share=...)를 그대로 가리킨다. */
 
 const KAKAO_SDK_SRC = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js';
+const KAKAO_SDK_INTEGRITY = 'sha384-DKYJZ8NLiK8MN4/C5P2dtSmLQ4KwPaoqAfyA/DfmEc1VDxu4yyC7wy6K1Hs90nka';
 const SHARE_VERSION = 2;
 const SHARE_DEFAULT_CYCLE = 28;
 
@@ -326,6 +327,8 @@ function loadKakaoSdk() {
   shareKakaoSdkPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = KAKAO_SDK_SRC;
+    script.integrity = KAKAO_SDK_INTEGRITY;
+    script.crossOrigin = 'anonymous';
     script.async = true;
     script.onload = () => resolve(window.Kakao);
     script.onerror = () => reject(new Error('kakao sdk load failed'));

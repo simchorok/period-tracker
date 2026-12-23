@@ -34,10 +34,13 @@ function makeOfflineClient() {
   };
 }
 
+// 카카오 로그인을 마치고 돌아온 주소인지(?code=) — SDK가 주소를 정리하기 전에 적어 둔다
+const LOGIN_RETURNED = new URLSearchParams(location.search).has('code');
+
 let sb = null;
 try {
   sb = (window.supabase && typeof window.supabase.createClient === 'function')
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } })
     : null;
 } catch (e) {
   console.warn('[config] Supabase 초기화 실패:', e && e.message);

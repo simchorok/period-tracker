@@ -236,34 +236,29 @@ try {
   showLoginScreen();
 }
 
-/* ── 카카오 콜백 보완 ──
-   브라우저 캐시·bfcache 등으로 클라이언트가 콜백 해시를 소비하지 못한 경우,
-   해시의 토큰으로 세션을 직접 복원한다. (정상 처리된 경우에는 아무 것도 하지 않음) */
-async function recoverSessionFromUrlHash() {
-  const hash = location.hash || '';
-  if (!hash.includes('access_token=')) return false;
-  const params = new URLSearchParams(hash.replace(/^#/, ''));
-  const access_token = params.get('access_token');
-  const refresh_token = params.get('refresh_token');
-  if (!access_token || !refresh_token) return false;
-  try {
-    const { data, error } = await sb.auth.setSession({ access_token, refresh_token });
-    if (error || !data?.session) return false;
-    history.replaceState(null, '', location.pathname + location.search);
-    showApp(data.session.user);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
+/* ── 카카오 로그인 뒤 정리 ──
+   세션은 SDK가 주소의 ?code=로 만든다. 끝내지 못했으면 안내하고, 주소에 남은 로그인 값은 지운다. */
 (async () => {
+  let session = null;
   try {
     const { data } = await sb.auth.getSession();
-    if (!data?.session) await recoverSessionFromUrlHash();
+    session = data?.session || null;
   } catch (e) {
     console.warn('[auth] 세션 확인 실패:', e && e.message);
     showLoginScreen();
+  }
+  try {
+    const url = new URL(location.href);
+    const hadHash = /(^#|&)(access_token|refresh_token)=/.test(url.hash);
+    if (url.searchParams.has('code') || hadHash) {
+      url.searchParams.delete('code');
+      if (hadHash) url.hash = '';
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+  } catch (_) {}
+  if (LOGIN_RETURNED && !session) {
+    await _scriptsReady;
+    if (typeof showToast === 'function') showToast('로그인을 마치지 못했어요. 카카오 버튼을 한 번 더 눌러 주세요.');
   }
 })();
 

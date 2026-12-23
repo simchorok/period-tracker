@@ -30,7 +30,7 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const claudeApiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
 
-export const CENGINE = "2026-12-16.c7";
+export const CENGINE = "2026-12-23.c8";
 const CMODEL = "claude-haiku-5-5";
 // Haiku 5.5 가격(프롬프트 10만 토큰 이하, 2026-12-09 확인): 입력 $0.10, 출력 $0.50, 캐시 읽기 $0.01 /100만 토큰
 // → 토큰 1개당 마이크로 달러: 입력 0.10, 출력 0.50, 캐시 읽기 0.01, 캐시 쓰기 0.125
@@ -39,6 +39,7 @@ const KRW_PER_USD = 1450;           // 환율은 설정값 (4주 뒤 조정 가�
 const DAILY_KRW = 15;               // 운영자 확정 12/12: 한 명당 하루 15원어치 (12/9 30원에서 낮춤)
 const DAILY_MICRO = Math.round((DAILY_KRW / KRW_PER_USD) * 1_000_000); // ≈ 10,345 마이크로 달러
 const MAX_MSG = 2000;               // 사용자 메시지 최대 글자 (운영자 확정)
+const MAX_OUT = 1500;               // AI 대답 최대 토큰
 const MAX_TURNS = 20;               // 최근 주고받기 20개(사용자 10 + 달 10)까지만 AI에 넘김
 const CONSENT_VERSION = "2026-12";
 const CONSENT_KINDS = ["terms", "privacy", "sensitive", "overseas", "age14"];
@@ -285,7 +286,7 @@ export async function callAI(system: string, messages: Turn[]) {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": claudeApiKey, "anthropic-version": "2023-06-01" },
     // 대답은 도구 입력으로 받는다 → 항상 올바른 JSON (글 속 줄바꿈·따옴표 때문에 깨지지 않음)
-    body: JSON.stringify({ model: CMODEL, max_tokens: 1500, system, messages, tools: [ANSWER_TOOL], tool_choice: { type: "tool", name: "answer" } }),
+    body: JSON.stringify({ model: CMODEL, max_tokens: MAX_OUT, system, messages, tools: [ANSWER_TOOL], tool_choice: { type: "tool", name: "answer" } }),
   });
   const out = await res.json();
   if (!res.ok) { console.error("[chat] ai", res.status, out?.error?.type ?? ""); throw new Error("ai"); }
@@ -332,7 +333,7 @@ if (!(globalThis as any).__CHAT_NO_SERVE) Deno.serve(async (req) => {
 
     const since = kstDayStart();
     const usedToday = async () => {
-      const { data } = await db.from("ai_usage").select("cost_micro").eq("user_id", user_id).eq("kind", "chat").gte("created_at", since);
+      const { data } = await db.from("ai_usage").select("cost_micro").eq("user_id", user_id).eq("kind", "chat").eq("pending", false).gte("created_at", since);
       return (data ?? []).reduce((s: number, r: any) => s + (r.cost_micro ?? 0), 0);
     };
     const ratio = (u: number) => Math.min(1, Math.round((u / DAILY_MICRO) * 1000) / 1000);
@@ -509,13 +510,6 @@ if (!(globalThis as any).__CHAT_NO_SERVE) Deno.serve(async (req) => {
 
     const used0 = await usedToday();
     if (used0 >= DAILY_MICRO) return errorRes("오늘 이야기는 여기까지예요.", 429, { used: 1 });
-    // 서비스 전체 하루 상한
-    {
-      const { data } = await db.from("ai_usage").select("cost_micro").eq("kind", "chat").gte("created_at", since);
-      const all = (data ?? []).reduce((s: number, r: any) => s + (r.cost_micro ?? 0), 0);
-      if (all >= SERVICE_DAILY_MICRO) return errorRes("지금은 달이 잠시 쉬고 있어요. 조금 뒤에 다시 이야기해 주세요.", 503);
-    }
-
     // 맥락: 메모리(최대 20줄), 최근 3일 기록, 오늘 계절, 오늘 예보(앱이 받아 둔 문장)
     const today = kstToday();
     try { await refreshMemoryDaily(db, user_id); } catch { /* 무시 */ }
@@ -582,6 +576,17 @@ ${logLines.join("\n") || "- 최근 3일 기록 없음"}`;
 
     // 기억 근거는 [#번호]·답장 인용을 붙이기 전의 원문으로 (번호 속 숫자·인용한 달의 말이 근거로 섞이지 않게)
     const userText = raw.slice(-MAX_TURNS).filter((m) => m?.role !== "assistant").slice(-3).map((m) => String(m?.content ?? "").slice(0, MAX_MSG)).join(" ");
+    // 사용량 자리 잡기: 예상 원가를 DB에서 먼저 적고(한 번에 하나씩), 끝나면 실제 원가로 고친다
+    const chars = system.length + msgs.reduce((n, m) => n + m.content.length, 0) + JSON.stringify(ANSWER_TOOL).length;
+    const estimate = Math.min(DAILY_MICRO, Math.ceil(chars * 1.5 * PRICE.in + MAX_OUT * PRICE.out));
+    const { data: slot, error: slotError } = await db.rpc("reserve_chat_budget", {
+      p_user: user_id, p_estimate: estimate, p_user_limit: DAILY_MICRO, p_service_limit: SERVICE_DAILY_MICRO, p_since: since,
+    });
+    if (slotError || !slot) return errorRes("서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500);
+    if (slot.state === "user_limit") return errorRes("오늘 이야기는 여기까지예요.", 429, { used: 1 });
+    if (slot.state === "busy") return errorRes("앞의 말에 대답하는 중이에요. 조금 뒤에 다시 보내 주세요.", 503);
+    if (slot.state !== "ok") return errorRes("지금은 달이 잠시 쉬고 있어요. 조금 뒤에 다시 이야기해 주세요.", 503);
+
     let cost = 0, parsed: any = null, tries = 0;
     while (tries < 2 && !parsed) {
       tries++;
@@ -598,8 +603,9 @@ ${logLines.join("\n") || "- 최근 3일 기록 없음"}`;
         if (!why) parsed = { ...j, replies: rs }; else console.warn("[chat] reply rejected:", why);
       } catch { console.warn("[chat] reply parse failed"); }
     }
-    // 실제 쓴 원가를 기록 (실패해도 쓴 만큼은 남김)
-    if (cost > 0) await db.from("ai_usage").insert({ user_id, kind: "chat", cost_micro: cost });
+    // 예상 원가를 실제 쓴 원가로 고침 (실패해도 쓴 만큼은 남김, 안 썼으면 지움)
+    if (cost > 0) await db.from("ai_usage").update({ cost_micro: cost, pending: false }).eq("id", slot.id);
+    else await db.from("ai_usage").delete().eq("id", slot.id);
     const used = ratio(used0 + cost);
     if (!parsed) return errorRes("달이 대답을 잘 만들지 못했어요. 한 번만 다시 보내 주세요.", 500, { used });
 
