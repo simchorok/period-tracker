@@ -481,7 +481,7 @@ function drawLineChart(svgId, values, avgVal, colorStroke) {
     const text = document.createElementNS(NS, 'text');
     text.setAttribute('x', W / 2); text.setAttribute('y', H / 2);
     text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('fill', 'rgba(30,34,46,.42)');
+    text.style.fill = 'var(--ink-52)';
     text.setAttribute('font-size', '12.5'); text.textContent = '기록이 2개 이상 필요해요';
     svg.appendChild(text); return;
   }
@@ -510,7 +510,7 @@ function drawLineChart(svgId, values, avgVal, colorStroke) {
   const avgLine = document.createElementNS(NS, 'line');
   avgLine.setAttribute('x1', pad.l - 2); avgLine.setAttribute('x2', W - pad.r + 2);
   avgLine.setAttribute('y1', avgY); avgLine.setAttribute('y2', avgY);
-  avgLine.setAttribute('stroke', 'rgba(30,34,46,.16)'); avgLine.setAttribute('stroke-width', '1');
+  avgLine.style.stroke = 'var(--ink-30)'; avgLine.setAttribute('stroke-width', '1');
   avgLine.setAttribute('stroke-dasharray', '4 4');
   svg.appendChild(avgLine);
 
