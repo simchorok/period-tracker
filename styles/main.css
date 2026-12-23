@@ -1655,7 +1655,7 @@ html[data-mode="dark"] .mood-dial-bg .arc-glow{stroke:rgba(255,255,255,.06)}
 html[data-mode="dark"] .mood-dial-bg .arc-rail{stroke:rgba(255,255,255,.18)}
 html[data-mode="dark"] .mood-arc .log-tag:not(.selected){background:#2A2534}
 /* 다크 · 공유: 고른 칸은 밝은 바탕 + 어두운 글자 */
-html[data-mode="dark"] .shs-mini.on{background:var(--ink); border-color:var(--ink)}
+html[data-mode="dark"] :is(.log-tag.selected,.shs-mini.on){background:var(--ink); border-color:var(--ink)}
 /* 라이트: 흰 카드 위 작은 버튼의 테두리가 보이게 */
 html[data-mode="light"] :is(.stat-link,.btn-edit-nickname,.goal-off,.goal-chip,.goal-cancel){border-color:rgba(42,37,64,.2)}
 /* 라이트: 시트의 주요 버튼은 '저장'과 같은 진한 색 */
@@ -1671,5 +1671,6 @@ html[data-mode="light"] .btn.solid{background:var(--ink); color:#FFFFFF}
   @media (display-mode:standalone) and (max-width:639px){
     body{min-height:100vh}
     .app-shell{height:100vh}
+    .cal-top{background-size:100% 100vh}
   }
 }
