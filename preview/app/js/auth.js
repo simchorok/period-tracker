@@ -2,6 +2,12 @@
 
 let currentUser = null;
 
+// 나머지 스크립트(records.js·ui.js·trips.js 등)가 모두 실행된 시점.
+// 이 파일은 defer라 항상 DOMContentLoaded 전에 실행되므로 여기서 걸어 두면 놓치지 않는다
+const _scriptsReady = document.readyState === 'complete'
+  ? Promise.resolve()
+  : new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+
 /* ── 스플래시: 세션 로드와 병행하고, 최소 노출 시간 뒤 자연스럽게 걷힌다 ── */
 const SPLASH_MIN_MS = 1700;
 const _splashT0 = Date.now();
@@ -45,11 +51,39 @@ async function signOut() {
   if (typeof pushOnSignOut === 'function') await pushOnSignOut();
   if (typeof tripsOnSignOut === 'function') tripsOnSignOut();
   if (typeof questionCacheClear === 'function') questionCacheClear();
-  await sb.auth.signOut();
+  _authGen++;
+  // 서버에 닿지 못해 로그아웃이 실패해도 이 기기의 로그인 정보는 반드시 지운다
+  let failed = false;
+  try { const r = await sb.auth.signOut(); failed = !!(r && r.error); } catch (_) { failed = true; }
+  if (failed) { try { await sb.auth.signOut({ scope: 'local' }); } catch (_) {} }
   currentUser = null;
-  _enteringUserId = null;
+  clearHealthCache(true);
   _hideLoadError();
   showLoginScreen();
+}
+
+/* ── 이 기기에 저장해 둔 건강 기록 캐시 ──
+   생리·상태 기록 캐시는 이름에 회원 구분이 없어, 누구 것인지 CACHE_OWNER_KEY에 적어 둔다.
+   로그아웃하면 대화·예보까지 지우고, 다른 회원이 들어오면 화면을 보여 주기 전에 기록 캐시를 지운다. (원본은 서버에 있음) */
+const CACHE_OWNER_KEY = 'cache_owner';
+let _authGen = 0; // 로그아웃할 때마다 올라간다. 기다리던 앱 진입이 로그아웃 뒤에 이어지지 않게 한다
+
+function clearHealthCache(all) {
+  try {
+    ['period_records_v2', 'period_logs_v1', CACHE_OWNER_KEY].forEach(k => localStorage.removeItem(k));
+    if (all) Object.keys(localStorage).filter(k => k.startsWith('chat:') || k.startsWith('forecast:')).forEach(k => localStorage.removeItem(k));
+  } catch (_) {}
+  userNickname = '';
+  if (all && typeof _chat !== 'undefined') { clearTimeout(_chat.timer); _chat.gen++; Object.assign(_chat, { uid: null, day: null, msgs: [], used: 0, persona: null, personaSet: null, sending: false, loaded: false, timer: null, replyTo: null, failed: false }); }
+  if (typeof updateStatus === 'function') Promise.resolve(updateStatus()).catch(() => {});
+}
+
+function claimHealthCache(uid) {
+  let owner = null;
+  try { owner = localStorage.getItem(CACHE_OWNER_KEY); } catch (_) {}
+  if (owner === uid) return;
+  clearHealthCache(false);
+  try { localStorage.setItem(CACHE_OWNER_KEY, uid); } catch (_) {}
 }
 
 function showLoginScreen() {
@@ -88,22 +122,23 @@ async function showApp(user) {
   if (!user) return;
 
   const isSameUser = currentUser && currentUser.id === user.id;
-  // 로그인 이벤트가 한꺼번에 두 번 오면 앱 진입도 두 번 돌았다 → 같은 회원이 진행 중이면 한 번만
-  const isEntering = _enteringUserId === user.id;
+  const gen = _authGen;
+  if (!isSameUser) { currentUser = null; claimHealthCache(user.id); }
 
   hideSplash();
   const login = document.getElementById('login-screen');
   if (login) { login.classList.remove('show'); login.style.display = ''; }
   document.getElementById('app-main').classList.add('show');
 
-  if (isSameUser || isEntering) return;
-  _enteringUserId = user.id;
+  if (isSameUser) return;
 
   // 가입 동의를 받기 전에는 currentUser를 두지 않는다 → 기록 불러오기·AI 호출이 시작되지 않음
-  let agreed = false;
-  try { agreed = await ensureConsent(user); }
-  finally { if (!agreed) _enteringUserId = null; }
+  const agreed = await ensureConsent(user);
   if (!agreed) return;
+  // 로그인·동의 확인이 나머지 스크립트보다 먼저 끝나면 온보딩·닉네임·여행·알림이 빠지므로 기다린다
+  await _scriptsReady;
+  if (gen !== _authGen) return; // 기다리는 사이 로그아웃함
+  if (currentUser && currentUser.id === user.id) return; // 로그인 신호가 연달아 와서 이미 들어옴
   currentUser = user;
   if (typeof maybeShowOnboarding === 'function') maybeShowOnboarding();
 
@@ -116,7 +151,7 @@ async function showApp(user) {
       .then(() => {}).catch(() => {});
 
     // 데이터 로드 (캐시로 먼저 그리고, DB 응답 뒤 다시 맞춘다)
-    // 기록 파일(records.js)이 늦거나 못 오면, 전에는 영영 기다리며 빈 홈('기록을 시작해보세요')만 보였다 → 기다림에 한도를 두고 실패하면 안내
+    // 기록 파일(records.js)이 못 오거나 서버가 답하지 않으면 전에는 빈 홈('기록을 시작해보세요')만 보였다 → 한도를 두고 실패하면 안내
     await _loadDataSafely();
     await loadNickname();
     if (typeof renderNavAvatar === 'function') renderNavAvatar();
@@ -131,29 +166,17 @@ async function showApp(user) {
 }
 
 /* ── 기록 불러오기: 기다림 한도 + 실패 안내 ── */
-let _enteringUserId = null;
-const LOADER_WAIT_MS = 8000;   // 기록 파일이 실행되기를 기다리는 최대 시간
-const DATA_LOAD_MS = 15000;    // 기록을 서버에서 받아오는 최대 시간
-
-function _waitForLoader(ms) {
-  return new Promise((resolve) => {
-    if (typeof loadAllData === 'function') return resolve(true);
-    const started = Date.now();
-    const t = setInterval(() => {
-      if (typeof loadAllData === 'function') { clearInterval(t); resolve(true); }
-      else if (Date.now() - started > ms) { clearInterval(t); resolve(false); }
-    }, 100);
-  });
-}
+const DATA_LOAD_MS = 15000; // 기록을 서버에서 받아오는 최대 시간
 
 async function _loadDataSafely() {
-  if (!(await _waitForLoader(LOADER_WAIT_MS))) throw new Error('기록 파일을 불러오지 못함');
+  if (typeof loadAllData !== 'function') throw new Error('기록 파일을 불러오지 못함');
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error('기록 불러오기 시간 초과')), DATA_LOAD_MS);
   });
   try { await Promise.race([loadAllData(), timeout]); }
   finally { clearTimeout(timer); }
+  _hideLoadError();
 }
 
 // 다른 화면 파일이 없어도 뜨도록 이 파일 안에서 직접 만든다(토스트는 ui.js에 있어 못 쓸 수 있음)
@@ -300,7 +323,6 @@ async function deleteAccount() {
   try { await sb.auth.signOut({ scope: 'local' }); } catch (_) {}
   currentUser = null;
   _consentUserId = null;
-  _enteringUserId = null;
   localStorage.clear();
   const c = document.getElementById('consent');
   if (c) c.hidden = true;

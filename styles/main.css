@@ -1457,10 +1457,11 @@ html[data-mode="dark"] :is(.push-steps li,.push-help,.push-switch-row){backgroun
 .ch-hi .ch-av{width:54px; height:54px}
 .ch-hi h2{margin:12px 0 4px; font:400 21px/1.35 var(--serif); color:var(--t1)}
 .ch-hi p{margin:0; font-size:13px; color:var(--t3)}
-.ch-q{margin-top:14px}
-.ch-q h3{margin:0 0 8px; font-size:13.5px; font-weight:600; color:var(--t1)}
+/* 답장 인용(.ch-q)과 이름이 겹치지 않게 ch-sq */
+.ch-sq{margin-top:16px}
+.ch-sq h3{margin:0 0 8px; font-size:13.5px; font-weight:600; color:var(--t1)}
 .ch-chips{display:flex; flex-wrap:wrap; gap:6px}
-.ch-chip{min-height:40px; padding:0 14px; border-radius:999px; cursor:pointer; font-size:14px; background:var(--surf); border:1px solid var(--surf-line); color:var(--t2)}
+.ch-chip{flex:1 1 0; min-height:42px; padding:0 8px; white-space:nowrap; border-radius:999px; cursor:pointer; font-size:14px; background:var(--surf); border:1px solid var(--surf-line); color:var(--t2)}
 .ch-chip.on{background:var(--strong); border-color:var(--strong); color:var(--on-strong)}
 .ch-go{display:block; width:100%; margin-top:18px; height:52px; border:0; border-radius:999px; cursor:pointer; background:var(--strong); color:var(--on-strong); font-size:15px; font-weight:500}
 .ch-skip{display:block; margin:8px auto 0; min-height:40px; padding:0 14px; border:0; background:none; cursor:pointer; font-size:13px; color:var(--t3)}
@@ -1647,3 +1648,29 @@ html[data-mode="dark"] :is(.shs-polish-btn,.shs-mini.on){color:#16121F}
 .h-ins-skel i.s{width:58%; height:13px; margin-top:6px}
 @keyframes insSkel{from{background-position:100% 0} to{background-position:-100% 0}}
 @media (prefers-reduced-motion: reduce){.h-ins-skel i{animation:none}}
+
+/* ═══════════════ 화면 다듬기 (2026-12-23) ═══════════════ */
+/* 다크 · 상태 기록: 기분 원을 불투명하게 해서 아치 선이 글자 위로 비치지 않게 */
+html[data-mode="dark"] .mood-dial-bg .arc-glow{stroke:rgba(255,255,255,.06)}
+html[data-mode="dark"] .mood-dial-bg .arc-rail{stroke:rgba(255,255,255,.18)}
+html[data-mode="dark"] .mood-arc .log-tag:not(.selected){background:#2A2534}
+/* 다크 · 공유: 고른 칸은 밝은 바탕 + 어두운 글자 */
+html[data-mode="dark"] .share-sheet :is(.shs-toggles .log-tag.selected,.shs-mini.on){background:var(--ink); border-color:var(--ink)}
+/* 라이트: 흰 카드 위 작은 버튼의 테두리가 보이게 */
+html[data-mode="light"] :is(.stat-link,.btn-edit-nickname,.goal-off,.goal-chip,.goal-cancel){border-color:rgba(42,37,64,.2)}
+/* 라이트: 시트의 주요 버튼은 '저장'과 같은 진한 색 */
+html[data-mode="light"] .btn.solid{background:var(--ink); color:#FFFFFF}
+/* 홈 진행 라인: 달 그림보다 앞에 그리고 글자를 또렷하게 */
+.h-prog{position:relative; z-index:1}
+.cp-head span + span,.cp-lab{color:var(--t2)}
+.cp-lab.on{color:var(--t1)}
+/* 달력: 표시 설명은 상단 고정 띠 안에 */
+.cal-top .legend{padding:6px 22px 0}
+/* 아이폰 홈 화면 앱: dvh가 상태 막대 높이만큼 짧게 잡혀 하단 메뉴 아래가 비는 문제 */
+@supports (-webkit-touch-callout:none){
+  @media (display-mode:standalone) and (max-width:639px){
+    body{min-height:100vh}
+    .app-shell{height:100vh}
+    .cal-top{background-size:100% 100vh}
+  }
+}
