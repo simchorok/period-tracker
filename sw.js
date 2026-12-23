@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dal-ui-girok-v43';
+const CACHE_NAME = 'dal-ui-girok-v44';
 const ASSETS = [
   '/period-tracker/',
   '/period-tracker/index.html',
@@ -47,7 +47,7 @@ self.addEventListener('fetch', e => {
         caches.open(CACHE_NAME).then(cache => cache.put(e.request, clone));
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });
 

@@ -3,12 +3,14 @@
 // ── Supabase DB 연동 ──
 async function loadAllData() {
   if (!currentUser) return;
-  await Promise.all([
+  const [records, logs] = await Promise.all([
     loadRecordsFromDB(),
     loadLogsFromDB()
   ]);
   updateStatus();
   renderCalendar();
+  // 서버에서 못 받았으면(이 기기 캐시로만 그림) 알려서 '다시 시도'를 띄운다
+  if (records === null || logs === null) throw new Error('기록을 서버에서 받지 못함');
 }
 
 async function loadRecordsFromDB() {
@@ -16,7 +18,7 @@ async function loadRecordsFromDB() {
     .from('period_records')
     .select('*')
     .order('start_date', { ascending: true });
-  if (error) { console.error(error); return []; }
+  if (error) { console.error(error); return null; }
   // DB → localStorage 형식으로 변환해서 캐시
   const records = (data || []).map(r => ({
     start: r.start_date ? r.start_date.slice(0, 10) : r.start_date,
@@ -31,7 +33,7 @@ async function loadLogsFromDB() {
   const { data, error } = await sb
     .from('daily_logs')
     .select('*');
-  if (error) { console.error(error); return {}; }
+  if (error) { console.error(error); return null; }
   const logs = {};
   (data || []).forEach(r => {
     const logDate = r.log_date ? r.log_date.slice(0, 10) : r.log_date;

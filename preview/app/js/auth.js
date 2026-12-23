@@ -58,6 +58,7 @@ async function signOut() {
   if (failed) { try { await sb.auth.signOut({ scope: 'local' }); } catch (_) {} }
   currentUser = null;
   clearHealthCache(true);
+  _hideLoadError();
   showLoginScreen();
 }
 
@@ -150,7 +151,8 @@ async function showApp(user) {
       .then(() => {}).catch(() => {});
 
     // 데이터 로드 (캐시로 먼저 그리고, DB 응답 뒤 다시 맞춘다)
-    await loadAllData();
+    // 기록 파일(records.js)이 못 오거나 서버가 답하지 않으면 전에는 빈 홈('기록을 시작해보세요')만 보였다 → 한도를 두고 실패하면 안내
+    await _loadDataSafely();
     await loadNickname();
     if (typeof renderNavAvatar === 'function') renderNavAvatar();
     if (document.getElementById('tab-mypage').classList.contains('active')) renderMypage();
@@ -159,6 +161,64 @@ async function showApp(user) {
   } catch (e) {
     console.warn('[auth] 데이터 로드 실패:', e && e.message);
     try { updateStatus(); } catch (_) {}
+    _showLoadError();
+  }
+}
+
+/* ── 기록 불러오기: 기다림 한도 + 실패 안내 ── */
+const DATA_LOAD_MS = 15000; // 기록을 서버에서 받아오는 최대 시간
+
+async function _loadDataSafely() {
+  if (typeof loadAllData !== 'function') throw new Error('기록 파일을 불러오지 못함');
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('기록 불러오기 시간 초과')), DATA_LOAD_MS);
+  });
+  try { await Promise.race([loadAllData(), timeout]); }
+  finally { clearTimeout(timer); }
+  _hideLoadError();
+}
+
+// 다른 화면 파일이 없어도 뜨도록 이 파일 안에서 직접 만든다(토스트는 ui.js에 있어 못 쓸 수 있음)
+function _showLoadError() {
+  let el = document.getElementById('load-error');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'load-error';
+    el.setAttribute('role', 'alert');
+    el.style.cssText = 'position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 16px);z-index:9999;'
+      + 'display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;'
+      + 'background:#2A2540;color:#fff;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.18)';
+    const msg = document.createElement('span');
+    msg.style.flex = '1';
+    msg.textContent = '기록을 불러오지 못했어요. 기록은 안전하게 남아 있어요.';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '다시 시도';
+    btn.style.cssText = 'flex:none;border:0;border-radius:999px;padding:8px 14px;background:#fff;color:#2A2540;font-size:14px;font-weight:600';
+    btn.addEventListener('click', _retryLoad);
+    el.append(msg, btn);
+    document.body.appendChild(el);
+  }
+  el.hidden = false;
+}
+
+function _hideLoadError() {
+  const el = document.getElementById('load-error');
+  if (el) el.hidden = true;
+}
+
+async function _retryLoad() {
+  // 기록 파일 자체가 없으면 새로고침 말고는 방법이 없다
+  if (typeof loadAllData !== 'function') { location.reload(); return; }
+  _hideLoadError();
+  try {
+    await ensureFreshSession();
+    await _loadDataSafely();
+    if (document.getElementById('tab-mypage')?.classList.contains('active') && typeof renderMypage === 'function') renderMypage();
+  } catch (e) {
+    console.warn('[auth] 다시 불러오기 실패:', e && e.message);
+    _showLoadError();
   }
 }
 
