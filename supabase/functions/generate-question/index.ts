@@ -2,7 +2,7 @@
 // 서버가 직접 기억(어제 대화 · 지난 같은 계절의 같은 태그와 그때 답 · 지난 리포트의 이 계절 돌봄 제안)을 읽고
 // 코드가 질문 고리 하나를 고른 뒤 AI는 말로 풀기만 한다. 검사 → 1회 재시도 → 실패 시 코드 기본 질문.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { loadMemory, refreshMemoryDaily, type MemRow } from "../_shared/memory.ts";
+import { loadHidden, loadMemory, refreshMemoryDaily, type MemRow } from "../_shared/memory.ts";
 import { buildQuestion, QMODEL, QENGINE, selfCheck } from "./question.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -79,10 +79,11 @@ Deno.serve(async (req) => {
     // 회원 메모리: 하루 한 번 원본에서 다시 맞추고(AI 없음) 읽기. 실패해도 질문은 그대로
     try { await refreshMemoryDaily(db, user_id); } catch { /* 무시 */ }
     const memory = await loadMemory(db, user_id).catch(() => [] as MemRow[]);
+    const hidden = await loadHidden(db, user_id).catch(() => [] as string[]);
     // 대화 말투(달과 이야기 첫 설정): 질문이 대화의 첫 말풍선이 되므로 같은 말투로 (작업 기획서 [18])
     const toneRow = memory.find((m) => m.kind === "persona" && m.key === "persona|tone");
     const tone = toneRow?.summary === "반말" ? "반말" : "존댓말";
-    try { r = await buildQuestion(db, user_id, log_date, top_tag ?? null, callAI, { memory, tone }); }
+    try { r = await buildQuestion(db, user_id, log_date, top_tag ?? null, callAI, { memory, hidden, tone }); }
     catch { await refund(); return errorRes("질문 생성 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.", 500); }
     if (!r) { await refund(); return errorRes("태그 정보가 없어요.", 400); }
 

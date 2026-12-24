@@ -35,6 +35,41 @@ export async function loadMemory(db: DB, user_id: string): Promise<MemRow[]> {
 }
 
 const nsp = (t: string) => t.replace(/\s/g, "");
+
+// ── 본인이 '내 기억'에서 숨긴 항목 (기억 기획서 3-1) ──
+// 숨긴 기억은 loadMemory에서 이미 빠지지만, 예보·공유·리포트·질문은 기록에서 반복을 따로 계산하므로 열쇠를 넘겨 거기서도 뺀다
+export async function loadHidden(db: DB, user_id: string): Promise<string[]> {
+  const { data, error } = await db.from("user_memory").select("key").eq("user_id", user_id).eq("hidden_by_user", true);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: { key: string }) => String(r.key));
+}
+// 숨긴 '원래 있는 증상'은 말로 꺼내지 않되, 계절 반복으로 새로 나타나지도 않게 계산에서는 계속 뺀다
+export function hiddenOf(keys: string[] = []) {
+  const norm = (t: string) => nsp(canonTag(t));
+  const pat = new Set<string>(), chronic = new Set<string>(), all = new Set(keys);
+  for (const k of keys) {
+    const [kind, a, b] = k.split("|");
+    if (kind === "pattern" && a && b) pat.add(`${a}|${norm(b)}`);
+    if (kind === "stmt" && a === "chronic" && b) chronic.add(norm(b));
+  }
+  return {
+    pattern: (season: string, tag: string) => pat.has(`${season}|${norm(tag)}`),
+    chronic: (tag: string) => chronic.has(norm(tag)),
+    has: (key: string) => all.has(key),
+  };
+}
+// 숨긴 이유와 같은 이야기인지: 태그가 겹치고 이름표 낱말(2글자)이 겹치면 같은 것으로 봄
+export type HiddenCause = { key: string; facts: any };
+const labelOf = (r: HiddenCause) => `${r.key.split("|").slice(2).join("")}${r.facts?.label ?? ""}`.replace(/[^가-힣]/g, "");
+export function sameAsHidden(rows: HiddenCause[], tags: string[], label: string): boolean {
+  const l = label.replace(/[^가-힣]/g, ""); if (!l) return false;
+  const bits = l.length === 1 ? [l] : [...Array(l.length - 1).keys()].map((i) => l.slice(i, i + 2));
+  const ts = tags.map((t) => nsp(canonTag(t)));
+  return rows.some((r) => {
+    const rt = ((r.facts?.tags ?? []) as string[]).map((t) => nsp(canonTag(t)));
+    return (!ts.length || !rt.length || rt.some((t) => ts.includes(t))) && bits.some((b) => labelOf(r).includes(b));
+  });
+}
 const CANON: Record<string, string> = { "복부팽만/소화불량": "소화가 안돼요", "생리통(복통)": "생리통", "식욕이 줄었어요": "입맛이 없어요" };
 export const canonTag = (t: string) => CANON[t] ?? t;
 const tagsOfRow = (r: MemRow): string[] => [...(r.facts?.tags ?? []), r.key.split("|")[1] ?? ""].filter(Boolean).map(canonTag);
@@ -108,7 +143,8 @@ export function selectMemory(rows: MemRow[], ctx: MemCtx): MemRow[] {
 // ── 개수 상한 (작업 기획서 J): 이름표가 자유 글인 항목은 끝없이 늘 수 있어 종류별로 묶음. 운영자 확인(manual) 항목은 지우지 않음 ──
 export const MEM_CAPS = { cause: 30, chat: 50, pastPattern: 40 };
 export async function capMemory(db: DB, user_id: string) {
-  const { data } = await db.from("user_memory").select("id, kind, key, summary, facts, evidence, status, source, updated_at").eq("user_id", user_id);
+  const { data } = await db.from("user_memory").select("id, kind, key, summary, facts, evidence, status, source, updated_at")
+    .eq("user_id", user_id).eq("hidden_by_user", false); // 숨긴 항목을 지우면 다음 정리 때 숨김이 풀린 채 되살아나므로 남겨 둠
   const rows = (data ?? []) as (MemRow & { id: string })[];
   const weak = (xs: (MemRow & { id: string })[], cap: number) =>
     xs.map((r) => ({ id: r.id, s: memScore(r, {}) })).sort((a, b) => a.s - b.s).slice(0, Math.max(0, xs.length - cap)).map((x) => x.id);
@@ -151,6 +187,8 @@ export async function summarizeCauses(db: DB, user_id: string, fromDate: string,
   if (!logs.length) return { saved: 0, rejected: 0 };
   const byDate = new Map(logs.map((l) => [l.log_date, l]));
   const rows = await loadMemory(db, user_id);
+  const { data: hid, error: hidErr } = await db.from("user_memory").select("key, facts").eq("user_id", user_id).eq("kind", "cause").eq("hidden_by_user", true);
+  if (hidErr) return { saved: 0, rejected: 0, error: "hidden" };
   const known = rows.filter((r) => r.kind === "cause").map((r) => `- [${r.key.split("|").slice(1).join("|")}] ${r.summary}`);
   const lines = logs.slice(-20).map((l) => `${l.log_date} | 태그: ${tagsOf(l).join(", ") || "없음"} | 질문: ${(l.tag_question ?? "").slice(0, 80)} | 답·메모: ${`${l.tag_answer ?? ""} ${l.memo ?? ""}`.trim().slice(0, 160)}`);
   const prompt = `'달의 기록' 앱 사용자의 기록에서, 특정 기분·증상 태그가 왜 생겼는지 본인이 말한 '이유 단서'만 골라 정리해요.
@@ -177,6 +215,7 @@ ${known.join("\n") || "없음"}
     if (causeCheck(it, byDate)) { rejected++; continue; }
     const tag = canonTag(String(it.tag)), label = String(it.label).trim();
     const key = `cause|${tag}|${label}`;
+    if ((hid ?? []).some((h: HiddenCause) => h.key === key) || sameAsHidden(hid ?? [], [tag], label)) { rejected++; continue; } // 본인이 숨긴 이유는 다시 만들지 않음
     const old = rows.find((r) => r.key === key);
     const dates = [...new Set([...(old?.evidence?.dates ?? []), ...it.dates.map(String)])].sort().slice(-12);
     if (old && old.source === "manual") continue; // 운영자가 확인한 항목은 덮어쓰지 않음
@@ -225,6 +264,7 @@ export async function summarizeCares(db: DB, user_id: string, toDate: string, ca
   if (!logs.length) return { saved: 0, rejected: 0, found: [] as any[] };
   const byDate = new Map(logs.map((l) => [l.log_date, l]));
   const saidMap = new Map(saids.map((r) => [r.key, r]));
+  const hidden = hiddenOf(await loadHidden(db, user_id));
   const prompt = `'달의 기록' 앱이 지난 리포트에서 이 사람에게 제안한 돌봄을, 이 사람이 실제로 해 봤는지와 효과를 본인이 적은 말에서 찾아요.
 
 【지난 제안 (번호 | 제안이 나온 사이클 시작일 | 제안)】
@@ -248,6 +288,7 @@ ${logs.slice(-30).map((l) => `${l.log_date} | ${`${l.tag_answer ?? ""} ${l.memo 
   for (const it of (parsed?.cares ?? []).slice(0, 3)) {
     if (careCheck(it, saidMap, byDate)) { rejected++; continue; }
     const key = `care_result|${String(it.said).split("|").slice(1).join("|")}`;
+    if (hidden.has(key)) { rejected++; continue; }
     const old = rows.find((r) => r.key === key);
     if (old && old.source === "manual" && old.facts?.tried !== null && old.facts?.tried !== undefined) continue;
     const dates = [...new Set([...(old?.source === "ai" ? old.evidence?.dates ?? [] : []), ...it.dates.map(String)])].sort().slice(-12);

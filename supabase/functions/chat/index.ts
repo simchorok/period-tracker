@@ -440,7 +440,8 @@ if (!(globalThis as any).__CHAT_NO_SERVE) Deno.serve(async (req) => {
       const tags = [...new Set((Array.isArray(it.tags) ? it.tags : []).map(String).filter((t: string) => MEM_TAGS.includes(t)))].slice(0, 2);
       // 중복 합치기: 같은 종류에 태그가 겹치고 이름표 낱말이 겹치는 기억이 있으면 새로 만들지 않음
       // (채팅 기억이면 그 행에 날짜만 더하고, 리포트·운영자 기억이면 이미 아는 것이라 건너뜀)
-      const { data: same } = await db.from("user_memory").select("key, source, summary, facts, evidence").eq("user_id", user_id).eq("kind", kind).eq("status", "active").eq("hidden_by_user", false);
+      const { data: same } = await db.from("user_memory").select("key, source, summary, facts, evidence, status, hidden_by_user").eq("user_id", user_id).eq("kind", kind);
+      const live = (same ?? []).filter((r: any) => r.status === "active" && !r.hidden_by_user);
       const lk = label.replace(/[^가-힣]/g, "");
       const overlap = (r: any) => {
         const rt: string[] = r.facts?.tags ?? [];
@@ -448,7 +449,9 @@ if (!(globalThis as any).__CHAT_NO_SERVE) Deno.serve(async (req) => {
         const word = lk.length >= 1 && [...Array(Math.max(1, lk.length - 1)).keys()].some((i) => rl.includes(lk.slice(i, i + Math.min(2, lk.length))));
         return (tags.length ? rt.some((t) => tags.includes(t)) : true) && word;
       };
-      const dup = (same ?? []).find((r: any) => r.key !== `${kind}|chat|${label}` && overlap(r));
+      // 본인이 '내 기억'에서 숨긴 것과 같은 이야기는 다른 표현으로도 다시 기억하지 않음
+      if ((same ?? []).some((r: any) => r.hidden_by_user && (r.key === `${kind}|chat|${label}` || overlap(r)))) continue;
+      const dup = live.find((r: any) => r.key !== `${kind}|chat|${label}` && overlap(r));
       if (dup && dup.source !== "chat") continue;
       const key = dup ? dup.key : `${kind}|chat|${label}`;
       const { data: old } = await db.from("user_memory").select("source, evidence, facts").eq("user_id", user_id).eq("kind", kind).eq("key", key).maybeSingle();

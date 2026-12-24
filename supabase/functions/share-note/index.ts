@@ -131,15 +131,16 @@ Deno.serve(async (req) => {
     const { data: periods } = await db.from("period_records").select("start_date, end_date").eq("user_id", user_id).lte("start_date", date);
     const { data: logsRaw } = await db.from("daily_logs").select("log_date, mood, symptom, energy, memo, tag_question, tag_answer")
       .eq("user_id", user_id).lt("log_date", date).order("log_date", { ascending: true });
-    const { data: memRaw } = await db.from("user_memory").select("kind, key, summary, facts, evidence, status")
-      .eq("user_id", user_id).eq("status", "active").eq("hidden_by_user", false);
-    const memory = (memRaw ?? []) as any[];
+    const { data: memRaw } = await db.from("user_memory").select("kind, key, summary, facts, evidence, status, hidden_by_user")
+      .eq("user_id", user_id);
+    const memory = ((memRaw ?? []) as any[]).filter((m) => m.status === "active" && !m.hidden_by_user);
+    const hidden = ((memRaw ?? []) as any[]).filter((m) => m.hidden_by_user).map((m) => String(m.key)); // 본인이 숨긴 기억
 
     // ── 코드: 예보 결 · 이 계절 패턴 · 생리 다가옴 ──
-    const f: any = pickForecast({ date, periods: (periods ?? []) as FPeriod[], logs: (logsRaw ?? []) as FLog[], report: null, memory });
+    const f: any = pickForecast({ date, periods: (periods ?? []) as FPeriod[], logs: (logsRaw ?? []) as FLog[], report: null, memory, hidden });
     const now = f?.now ?? null;
     const line = forecastLine(f);
-    const chronic = new Set(memory.filter((m) => m.key.startsWith("stmt|chronic|")).map((m) => nsp(canon(m.key.split("|")[2] ?? ""))));
+    const chronic = new Set([...memory.map((m) => String(m.key)), ...hidden].filter((k) => k.startsWith("stmt|chronic|")).map((k) => nsp(canon(k.split("|")[2] ?? ""))));
     const often = now ? memory
       .filter((m) => m.kind === "pattern" && m.key.split("|")[1] === now.season && !m.facts?.weak)
       .map((m) => ({ tag: canon(m.key.split("|")[2] ?? ""), r: (m.facts?.seen ?? 0) / Math.max(1, m.facts?.total ?? 1) }))

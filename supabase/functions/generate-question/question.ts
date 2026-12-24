@@ -1,5 +1,5 @@
 // 오늘의 질문 엔진 (q9, 작업 기획서 [18]: 달이 대화에서 먼저 묻는 첫 말 + 수면) — index.ts에서 분리 (비교 테스트가 같은 코드를 쓰도록). 작업 기획서 J: 기억을 공통 점수로 고르고, 이미 아는 돌봄 반응을 반영
-import { canonTag, chronicTags, selectMemory, type MemRow } from "../_shared/memory.ts";
+import { canonTag, chronicTags, hiddenOf, selectMemory, type MemRow } from "../_shared/memory.ts";
 
 // ── 오늘의 질문 v2: 코드가 기억에서 질문 고리 하나를 고르고, AI는 말로 풀기만 ──
 export const QMODEL = "claude-haiku-5-5";
@@ -116,7 +116,7 @@ function qMemoCheck(q: string, memo: string): string[] {
   return ["오늘 메모 내용과 이어지게"];
 }
 
-export async function buildQuestion(db: any, user_id: string, log_date: string, topTagIn: string | null, callAI: (msgs: { role: string; content: string }[]) => Promise<string>, opts: { anyReportDate?: boolean; memory?: MemRow[]; tone?: string } = {}) {
+export async function buildQuestion(db: any, user_id: string, log_date: string, topTagIn: string | null, callAI: (msgs: { role: string; content: string }[]) => Promise<string>, opts: { anyReportDate?: boolean; memory?: MemRow[]; hidden?: string[]; tone?: string } = {}) {
   // 달이 대화에서 먼저 건네는 말이라 대화 말투(존댓말·반말)를 따름
   const banmal = opts.tone === "반말";
   const D = qDay(log_date);
@@ -176,7 +176,10 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
   const row = qTagRow(top), tagKeys = qTagKeys(top);
   // 회원 메모리의 '원래 있는 증상'도 함께 봄 (기획서 F)
   const mem = opts.memory ?? [];
-  const chronic = tagKeys.some((k) => chronicTxt.some((x) => x.includes(k))) || (!!top && chronicTags(mem).has(nsp(canonTag(top))));
+  // 본인이 숨긴 기억: 원래 있는 증상·계절 반복·지난 제안을 기록에서 다시 꺼내지 않음
+  const hid = hiddenOf(opts.hidden);
+  const quiet = !!top && (hid.chronic(top) || (!!now && hid.pattern(now.season, top)));
+  const chronic = !(top && hid.chronic(top)) && (tagKeys.some((k) => chronicTxt.some((x) => x.includes(k))) || (!!top && chronicTags(mem).has(nsp(canonTag(top)))));
 
   // ── 기억 1: 최근 3일 ──
   const recent: string[] = [];
@@ -190,7 +193,7 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
 
   // ── 기억 2: 지난 사이클 같은 계절 ──
   let seasonFact = "", pastAnswer = "";
-  if (now && !chronic) {
+  if (now && !chronic && !quiet) {
     const seen = new Map<number, QLog[]>(), withLogs = new Set<number>();
     for (const l of logs) {
       const d = qDay(l.log_date); if (d >= D) continue;
@@ -225,6 +228,7 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
           care = String(ds[di].care).slice(0, 90);
           // 이 제안을 해 봤는지·효과는 리포트 뒤 자동 정리(care_result)로 이미 알 수 있음 → 아는 걸 다시 묻지 않기
           careKnown = mem.find((m) => m.kind === "care_result" && m.key === `care_result|${reps[0].period_start_date}|${di}`) ?? null;
+          if (hid.has(`said|${reps[0].period_start_date}|${di}`)) care = ""; // 본인이 숨긴 제안
           if (careKnown && careKnown.facts?.tried === false) care = ""; // 안 하기로 한 제안은 다시 꺼내지 않음
         }
       }

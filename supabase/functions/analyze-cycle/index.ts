@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { capMemory, loadMemory, refreshMemory, summarizeCares, summarizeCauses } from "../_shared/memory.ts";
+import { capMemory, loadHidden, loadMemory, refreshMemory, summarizeCares, summarizeCauses } from "../_shared/memory.ts";
 import { buildReportV2, MODEL_V2 } from "./report.ts";
 
 // ── 환경변수 ──────────────────────────────────────────
@@ -200,9 +200,10 @@ Deno.serve(async (req) => {
         const q = await takeQuota(); if (!q) return quotaFail(q);
         let v2: unknown;
         // 회원 메모리: 원본에서 코드 항목을 다시 맞춘 뒤 읽음 (실패하면 메모리 없이 예전 방식)
-        let memory = null;
+        let memory = null, hidden: string[] = [];
+        try { hidden = await loadHidden(db, user_id); } catch { /* 무시 */ }
         try { await refreshMemory(db, user_id); memory = await loadMemory(db, user_id); } catch { memory = null; }
-        try { v2 = await buildReportV2(db, user_id, list, t, { memory }); }
+        try { v2 = await buildReportV2(db, user_id, list, t, { memory, hidden }); }
         catch { await refund(); return errorRes("AI 분석 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500); }
         const aiAnalysisV2 = JSON.stringify(v2);
         const { error: insertErrorV2 } = await db
