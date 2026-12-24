@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
     try { r = await buildForecast(inp, callAI, plan); }
     catch { await refund(); return errorRes("예보를 만드는 중 오류가 발생했어요.", 500); }
     if (!r) { await refund(); return okRes({ lines: null, hook: "기록 없음", engine: FENGINE }); }
-    return okRes({ lines: r.lines, hook: r.hook, tag: r.tag, tops: r.tops ?? [], season: r.season, engine: r.engine });
+    return okRes({ lines: r.lines, hook: r.hook, tag: r.tag, tops: r.tops ?? [], season: r.season, engine: r.engine, nochat: r.nochat });
   } catch {
     return errorRes("서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500);
   }
