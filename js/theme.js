@@ -271,6 +271,9 @@ function renderInsight(records) {
   const key = _forecastKey(uid, today);
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { saved = null; }
+  // 오늘 생리를 새로 기록하면 아침에 받은 예보(예정일 지연 안내 등)가 맞지 않으니 다시 받는다
+  const start = records.reduce((a, r) => (r.start > a && r.start <= today ? r.start : a), '');
+  if (saved && saved.start !== undefined && saved.start !== start) saved = null;
   if (saved && Array.isArray(saved.lines)) { _forecastPaint(card, body, saved.lines, info.key); return; }
   if (saved && saved.lines === null) { (body.innerHTML = '', insightSync()); return; }
   if (_forecastLoading === key) return;
@@ -287,7 +290,7 @@ function renderInsight(records) {
       try {
         // 지난 날짜 저장분은 지움
         Object.keys(localStorage).filter(k => k.startsWith(`forecast:${uid}:`) && k !== key).forEach(k => localStorage.removeItem(k));
-        localStorage.setItem(key, JSON.stringify({ lines, hook: data.hook || null, tag: data.tag || null }));
+        localStorage.setItem(key, JSON.stringify({ lines, hook: data.hook || null, tag: data.tag || null, start }));
       } catch (_) {}
       if (lines && lines.length) _forecastPaint(card, body, lines, info.key);
       else (body.innerHTML = '', insightSync());

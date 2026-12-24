@@ -16,7 +16,12 @@ export type FMem = { kind: string; key: string; summary: string; facts: any; evi
 export type FInput = { date: string; periods: FPeriod[]; logs: FLog[]; report: any | null; memory?: FMem[] | null };
 export type FResult = { lines: string[]; hook: string; tag: string | null; tops?: string[]; season: string | null; ai: boolean; retried: boolean; fellBack: boolean; engine: string; facts?: string };
 
-const fDay = (s: string) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+const dayMemo = new Map<string, number>();
+const fDay = (s: string) => {
+  let v = dayMemo.get(s);
+  if (v === undefined) { const [y, m, d] = s.split("-").map(Number); v = Date.UTC(y, m - 1, d) / 86400000; if (dayMemo.size > 20000) dayMemo.clear(); dayMemo.set(s, v); }
+  return v;
+};
 const SEASONS = ["겨울", "봄", "여름", "가을"] as const;
 type Season = typeof SEASONS[number];
 const spans = (len: number, pd: number): [Season, number, number][] => {
@@ -47,7 +52,8 @@ const TAGS: { tags: string[]; keys: string[] }[] = [
   { tags: ["피곤해요"], keys: ["피곤", "피로"] },
 ];
 const nsp = (t: string) => t.replace(/\s/g, "");
-const canon = (tg: string) => TAGS.find((r) => r.tags.some((t) => nsp(t) === nsp(tg)))?.tags[0] ?? tg;
+const CANON = new Map(TAGS.flatMap((r) => r.tags.map((t) => [nsp(t), r.tags[0]] as const)));
+const canon = (tg: string) => CANON.get(nsp(tg)) ?? tg;
 const tagKeys = (tg: string) => [...(TAGS.find((r) => r.tags[0] === tg)?.keys ?? []),
   ...tg.split("/").map((p) => nsp(p.replace(/\(.*\)/, "")).replace(/(해요|어요|아요|예요|이에요)$/, "")).filter((s) => s.length >= 2)];
 const SKIP = new Set(["보통이에요"]);
@@ -64,9 +70,16 @@ const GROUPS: { name: string; tags: string[] }[] = [
   { name: "속이 불편한 쪽", tags: ["소화가 안돼요", "메스꺼움", "입맛이 없어요", "식욕이 늘었어요", "단 게 당겨요"] },
   { name: "기분이 맑은 쪽", tags: ["행복해요", "자신감 넘쳐요", "활력 넘쳐요", "집중이 잘 돼요", "평온해요"] },
 ];
-const groupOf = (t: string) => GROUPS.find((g) => g.tags.includes(t))?.name ?? t;
+const GROUP_OF = new Map(GROUPS.flatMap((g) => g.tags.map((t) => [t, g.name] as const)));
+const groupOf = (t: string) => GROUP_OF.get(t) ?? t;
 const GOOD_GROUP = "기분이 맑은 쪽";
-const tagsOf = (l: FLog) => [...new Set([...(l.mood ?? []), ...(l.symptom ?? []), ...(l.energy ?? [])].map(canon))].filter((t) => !SKIP.has(t));
+// 이번 사이클을 되짚을 때 같은 기록을 여러 번 보므로 기록마다 한 번만 정리해 둔다
+const tagMemo = new WeakMap<FLog, string[]>();
+const tagsOf = (l: FLog): string[] => {
+  let v = tagMemo.get(l);
+  if (!v) tagMemo.set(l, v = [...new Set([...(l.mood ?? []), ...(l.symptom ?? []), ...(l.energy ?? [])].map(canon))].filter((t) => !SKIP.has(t)));
+  return v;
+};
 const wordsOf = (l: FLog) => `${l.tag_answer ?? ""} ${l.memo ?? ""}`.trim();
 
 export function fCheck(lines: string[], allowed: string, userText: string[]): string[] {
@@ -322,6 +335,7 @@ const OPENERS = [
   "첫 줄을 짧고 다정한 안부로 시작해요 (질문은 아님)",
 ];
 
+const toSeason = (s: string) => s + (s === "봄" || s === "여름" ? "으로" : "로");
 // 고른 이야기 → AI에 줄 근거와 할 일
 export function forecastPrompt(p: Plan): { prompt: string; allowed: string; userText: string[]; fallback: string[]; fact: string } {
   const S = p.season, short = p.theme.replace(/ 쪽$/, ""), tops = p.tops.map((t) => `'${t}'`).join(", ");
@@ -342,8 +356,8 @@ export function forecastPrompt(p: Plan): { prompt: string; allowed: string; user
   } else if (p.angle === "계절") {
     const good = p.theme === GOOD_GROUP;
     fact = `${p.when} ${p.text}이 시작돼요. 지난 ${p.text} 첫 며칠에 ${short} 날이 있었어요. 그때 주로 고른 태그: ${tops}.${evid}`;
-    goal = `${p.when}부터 ${p.text}로 넘어간다는 것과, 첫 며칠이 ${short} 날일 수 있다는 예보. ${evidGoal} 이번 주에 해 볼 것 한 가지.`;
-    fallback = [`${p.when}부터 ${p.text}로 넘어가요.`, good ? "좋은 기운을 쓸 일을 하나 골라 봐요." : "이번 주는 일정을 조금 느슨하게 잡아 봐요."];
+    goal = `${p.when}부터 ${toSeason(p.text!)} 넘어간다는 것과, 첫 며칠이 ${short} 날일 수 있다는 예보. ${evidGoal} 이번 주에 해 볼 것 한 가지.`;
+    fallback = [`${p.when}부터 ${toSeason(p.text!)} 넘어가요.`, good ? "좋은 기운을 쓸 일을 하나 골라 봐요." : "이번 주는 일정을 조금 느슨하게 잡아 봐요."];
   } else if (p.angle === "이맘때") {
     const good = p.theme === GOOD_GROUP;
     fact = `지난 사이클의 이맘때 ${short} 날이 있었어요. 그때 주로 고른 태그: ${tops}.${evid}`;
