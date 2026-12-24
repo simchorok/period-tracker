@@ -439,9 +439,9 @@ if (!(globalThis as any).__CHAT_NO_SERVE) Deno.serve(async (req) => {
       const tags = [...new Set((Array.isArray(it.tags) ? it.tags : []).map(String).filter((t: string) => MEM_TAGS.includes(t)))].slice(0, 2);
       // 중복 합치기: 같은 종류에 태그가 겹치고 이름표 낱말이 겹치는 기억이 있으면 새로 만들지 않음
       // (채팅 기억이면 그 행에 날짜만 더하고, 리포트·운영자 기억이면 이미 아는 것이라 건너뜀)
-      const { data: same, error: sameErr } = await db.from("user_memory").select("key, source, summary, facts, evidence, status, hidden_by_user").eq("user_id", user_id).eq("kind", kind);
+      const { data: same, error: sameErr } = await db.from("user_memory").select("kind, key, source, summary, facts, evidence, status, hidden_by_user").eq("user_id", user_id).in("kind", Object.values(ITEM_KINDS));
       if (sameErr) continue; // 숨긴 기억을 확인하지 못하면 저장하지 않음
-      const live = (same ?? []).filter((r: any) => r.status === "active" && !r.hidden_by_user);
+      const live = (same ?? []).filter((r: any) => r.kind === kind && r.status === "active" && !r.hidden_by_user);
       const lk = label.replace(/[^가-힣]/g, "");
       const overlap = (r: any) => {
         const rt: string[] = r.facts?.tags ?? [];
