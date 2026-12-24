@@ -79,7 +79,9 @@ Deno.serve(async (req) => {
     // 회원 메모리: 하루 한 번 원본에서 다시 맞추고(AI 없음) 읽기. 실패해도 질문은 그대로
     try { await refreshMemoryDaily(db, user_id); } catch { /* 무시 */ }
     const memory = await loadMemory(db, user_id).catch(() => [] as MemRow[]);
-    const hidden = await loadHidden(db, user_id).catch(() => [] as string[]);
+    let hidden: string[]; // 본인이 숨긴 기억. 못 읽으면 숨긴 것을 꺼낼 수 있어 만들지 않음
+    try { hidden = await loadHidden(db, user_id); }
+    catch { await refund(); return errorRes("질문 생성 중 오류가 발생했어요. 잠시 후 다시 시도해주세요.", 500); }
     // 대화 말투(달과 이야기 첫 설정): 질문이 대화의 첫 말풍선이 되므로 같은 말투로 (작업 기획서 [18])
     const toneRow = memory.find((m) => m.kind === "persona" && m.key === "persona|tone");
     const tone = toneRow?.summary === "반말" ? "반말" : "존댓말";

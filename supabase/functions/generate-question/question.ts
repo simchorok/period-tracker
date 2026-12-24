@@ -207,7 +207,7 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
       const keys = top.split(/[\s/]+/).map((w) => w.replace(/(해요|어요|아요|예요|이에요|요)$/, "").replace(/(이|가)$/, "")).filter((w) => w.length >= 2 && !["갑자기", "완전", "감정"].includes(w));
       const aboutTop = (l: QLog) => keys.some((w) => (l.tag_question ?? "").includes(w));
       const ans = [...seen.values()].flat().filter((l) => l.tag_answer?.trim() && l.tag_answer.trim().length >= 6 && aboutTop(l)).pop();
-      if (ans) pastAnswer = ans.tag_answer!.trim().slice(0, 60);
+      if (ans && !hid.cause(top, ans.tag_answer!)) pastAnswer = ans.tag_answer!.trim().slice(0, 60);
       if (seen.size < 2 && !pastAnswer) seasonFact = "";
     }
   }
@@ -228,7 +228,7 @@ export async function buildQuestion(db: any, user_id: string, log_date: string, 
           care = String(ds[di].care).slice(0, 90);
           // 이 제안을 해 봤는지·효과는 리포트 뒤 자동 정리(care_result)로 이미 알 수 있음 → 아는 걸 다시 묻지 않기
           careKnown = mem.find((m) => m.kind === "care_result" && m.key === `care_result|${reps[0].period_start_date}|${di}`) ?? null;
-          if (hid.has(`said|${reps[0].period_start_date}|${di}`)) care = ""; // 본인이 숨긴 제안
+          if (["said", "care_result"].some((k) => hid.has(`${k}|${reps[0].period_start_date}|${di}`))) care = ""; // 본인이 숨긴 제안이나 그 반응
           if (careKnown && careKnown.facts?.tried === false) care = ""; // 안 하기로 한 제안은 다시 꺼내지 않음
         }
       }

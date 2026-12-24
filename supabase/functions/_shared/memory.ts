@@ -38,36 +38,56 @@ const nsp = (t: string) => t.replace(/\s/g, "");
 
 // ── 본인이 '내 기억'에서 숨긴 항목 (기억 기획서 3-1) ──
 // 숨긴 기억은 loadMemory에서 이미 빠지지만, 예보·공유·리포트·질문은 기록에서 반복을 따로 계산하므로 열쇠를 넘겨 거기서도 뺀다
+// 두 번 읽어도 안 되면 던진다: 숨긴 것을 모르는 채로 예보·리포트를 만들지 않기 위해, 부르는 쪽에서 멈춘다
 export async function loadHidden(db: DB, user_id: string): Promise<string[]> {
-  const { data, error } = await db.from("user_memory").select("key").eq("user_id", user_id).eq("hidden_by_user", true);
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((r: { key: string }) => String(r.key));
+  for (let n = 0; ; n++) {
+    const { data, error } = await db.from("user_memory").select("key, facts").eq("user_id", user_id).eq("hidden_by_user", true);
+    if (!error) {
+      // 대화에서 생긴 이유는 열쇠에 태그가 없어(cause|chat|이름표) 태그를 넣은 열쇠도 함께 돌려줌
+      return (data ?? []).flatMap((r: { key: string; facts: any }) => {
+        const k = String(r.key);
+        return k.startsWith("cause|chat|") ? [k, ...((r.facts?.tags ?? []) as string[]).map((t) => `cause|${t}|${k.slice(11)}`)] : [k];
+      });
+    }
+    if (n) throw new Error("hidden");
+  }
 }
 // 숨긴 '원래 있는 증상'은 말로 꺼내지 않되, 계절 반복으로 새로 나타나지도 않게 계산에서는 계속 뺀다
 export function hiddenOf(keys: string[] = []) {
   const norm = (t: string) => nsp(canonTag(t));
-  const pat = new Set<string>(), chronic = new Set<string>(), all = new Set(keys);
+  const pat = new Set<string>(), chronic = new Set<string>(), all = new Set(keys), causes: [string, string][] = [];
   for (const k of keys) {
     const [kind, a, b] = k.split("|");
     if (kind === "pattern" && a && b) pat.add(`${a}|${norm(b)}`);
     if (kind === "stmt" && a === "chronic" && b) chronic.add(norm(b));
+    if (kind === "cause" && b) causes.push([a === "chat" ? "" : norm(a), k.split("|").slice(2).join("")]);
   }
   return {
     pattern: (season: string, tag: string) => pat.has(`${season}|${norm(tag)}`),
     chronic: (tag: string) => chronic.has(norm(tag)),
+    // 숨긴 이유와 이어지는 지난 답인지: 같은 태그의 이유를 숨겼거나, 답에 숨긴 이유의 낱말이 있으면
+    cause: (tag: string, answer: string) => causes.some(([t, label]) => t === norm(tag) || wordHit(label, answer)),
     has: (key: string) => all.has(key),
   };
 }
-// 숨긴 이유와 같은 이야기인지: 태그가 겹치고 이름표 낱말(2글자)이 겹치면 같은 것으로 봄
-export type HiddenCause = { key: string; facts: any };
-const labelOf = (r: HiddenCause) => `${r.key.split("|").slice(2).join("")}${r.facts?.label ?? ""}`.replace(/[^가-힣]/g, "");
-export function sameAsHidden(rows: HiddenCause[], tags: string[], label: string): boolean {
-  const l = label.replace(/[^가-힣]/g, ""); if (!l) return false;
-  const bits = l.length === 1 ? [l] : [...Array(l.length - 1).keys()].map((i) => l.slice(i, i + 2));
-  const ts = tags.map((t) => nsp(canonTag(t)));
+// 숨긴 기억과 같은 이야기인지: 태그가 겹치고(한쪽이라도 태그가 없으면 통과) 이름표 낱말(2글자)이 겹치면 같은 것으로 봄
+export type HiddenMem = { key: string; summary?: string; facts: any };
+const hangul = (t: string) => t.replace(/[^가-힣]/g, "");
+const wordHit = (label: string, text: string) => {
+  const l = hangul(label), t = hangul(text);
+  return !!l && (l.length === 1 ? t.includes(l) : [...Array(l.length - 1).keys()].some((i) => t.includes(l.slice(i, i + 2))));
+};
+// text: 이름표가 없는 돌봄 결과(리포트 쪽)를 볼 때 숨긴 이름표를 찾아볼 글
+export function sameAsHidden(rows: HiddenMem[], tags: string[], label: string, text = ""): boolean {
+  const norm = (t: string) => nsp(canonTag(t)), ts = tags.map(norm);
   return rows.some((r) => {
-    const rt = ((r.facts?.tags ?? []) as string[]).map((t) => nsp(canonTag(t)));
-    return (!ts.length || !rt.length || rt.some((t) => ts.includes(t))) && bits.some((b) => labelOf(r).includes(b));
+    const [kind, a, b] = r.key.split("|");
+    const chronic = kind === "stmt" && a === "chronic" && !!b;
+    if (chronic && ts.includes(norm(b))) return true; // '원래 있는 증상'은 이름표가 곧 태그
+    const rt = [...((r.facts?.tags ?? []) as string[]), ...(chronic ? [b] : kind === "cause" && a && a !== "chat" ? [a] : [])].map(norm);
+    if (ts.length && rt.length && !rt.some((t) => ts.includes(t))) return false;
+    const own = `${r.key.split("|").slice(2).join("")}${r.facts?.label ?? ""}`;
+    return wordHit(label, kind === "care_result" ? `${own}${r.summary ?? ""}` : own) || (!!text && wordHit(own, text));
   });
 }
 const CANON: Record<string, string> = { "복부팽만/소화불량": "소화가 안돼요", "생리통(복통)": "생리통", "식욕이 줄었어요": "입맛이 없어요" };
@@ -215,7 +235,7 @@ ${known.join("\n") || "없음"}
     if (causeCheck(it, byDate)) { rejected++; continue; }
     const tag = canonTag(String(it.tag)), label = String(it.label).trim();
     const key = `cause|${tag}|${label}`;
-    if ((hid ?? []).some((h: HiddenCause) => h.key === key) || sameAsHidden(hid ?? [], [tag], label)) { rejected++; continue; } // 본인이 숨긴 이유는 다시 만들지 않음
+    if ((hid ?? []).some((h: HiddenMem) => h.key === key) || sameAsHidden(hid ?? [], [tag], label)) { rejected++; continue; } // 본인이 숨긴 이유는 다시 만들지 않음
     const old = rows.find((r) => r.key === key);
     const dates = [...new Set([...(old?.evidence?.dates ?? []), ...it.dates.map(String)])].sort().slice(-12);
     if (old && old.source === "manual") continue; // 운영자가 확인한 항목은 덮어쓰지 않음
@@ -264,7 +284,8 @@ export async function summarizeCares(db: DB, user_id: string, toDate: string, ca
   if (!logs.length) return { saved: 0, rejected: 0, found: [] as any[] };
   const byDate = new Map(logs.map((l) => [l.log_date, l]));
   const saidMap = new Map(saids.map((r) => [r.key, r]));
-  const hidden = hiddenOf(await loadHidden(db, user_id));
+  const { data: hid, error: hidErr } = await db.from("user_memory").select("key, summary, facts").eq("user_id", user_id).eq("kind", "care_result").eq("hidden_by_user", true);
+  if (hidErr) return { saved: 0, rejected: 0, found: [] as any[], error: "hidden" };
   const prompt = `'달의 기록' 앱이 지난 리포트에서 이 사람에게 제안한 돌봄을, 이 사람이 실제로 해 봤는지와 효과를 본인이 적은 말에서 찾아요.
 
 【지난 제안 (번호 | 제안이 나온 사이클 시작일 | 제안)】
@@ -288,7 +309,8 @@ ${logs.slice(-30).map((l) => `${l.log_date} | ${`${l.tag_answer ?? ""} ${l.memo 
   for (const it of (parsed?.cares ?? []).slice(0, 3)) {
     if (careCheck(it, saidMap, byDate)) { rejected++; continue; }
     const key = `care_result|${String(it.said).split("|").slice(1).join("|")}`;
-    if (hidden.has(key)) { rejected++; continue; }
+    const said = saidMap.get(String(it.said))?.facts;
+    if ((hid ?? []).some((h: HiddenMem) => h.key === key) || sameAsHidden(hid ?? [], said?.tags ?? [], "", `${said?.care ?? ""}${it.summary}`)) { rejected++; continue; } // 본인이 숨긴 돌봄은 다시 만들지 않음
     const old = rows.find((r) => r.key === key);
     if (old && old.source === "manual" && old.facts?.tried !== null && old.facts?.tried !== undefined) continue;
     const dates = [...new Set([...(old?.source === "ai" ? old.evidence?.dates ?? [] : []), ...it.dates.map(String)])].sort().slice(-12);

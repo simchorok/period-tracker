@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
       if (!UUID.test(id)) return res({ error: "요청이 올바르지 않아요." }, 400);
       const { data: row, error } = await db.from("user_memory").select("kind, source").eq("id", id).eq("user_id", uid).maybeSingle();
       if (error) throw error;
-      if (!row) return res({ error: "이미 없는 기억이에요.", items: await list() }, 404);
+      if (!row) return res({ items: await list(), gone: true });
       if (action === "delete" ? !canDelete(row) : !canHide(row)) return res({ error: "이 기억은 바꿀 수 없어요." }, 400);
       // updated_at은 '오늘 이미 정리했는지'를 가리는 데 쓰이므로 건드리지 않는다
       const q = action === "delete"

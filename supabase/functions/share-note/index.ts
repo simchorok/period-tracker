@@ -131,8 +131,9 @@ Deno.serve(async (req) => {
     const { data: periods } = await db.from("period_records").select("start_date, end_date").eq("user_id", user_id).lte("start_date", date);
     const { data: logsRaw } = await db.from("daily_logs").select("log_date, mood, symptom, energy, memo, tag_question, tag_answer")
       .eq("user_id", user_id).lt("log_date", date).order("log_date", { ascending: true });
-    const { data: memRaw } = await db.from("user_memory").select("kind, key, summary, facts, evidence, status, hidden_by_user")
+    const { data: memRaw, error: memError } = await db.from("user_memory").select("kind, key, summary, facts, evidence, status, hidden_by_user")
       .eq("user_id", user_id);
+    if (memError) return errorRes("서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500); // 숨긴 기억을 모르는 채로 공유하지 않음
     const memory = ((memRaw ?? []) as any[]).filter((m) => m.status === "active" && !m.hidden_by_user);
     const hidden = ((memRaw ?? []) as any[]).filter((m) => m.hidden_by_user).map((m) => String(m.key)); // 본인이 숨긴 기억
 

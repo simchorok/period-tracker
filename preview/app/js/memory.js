@@ -1,24 +1,27 @@
 // ── 마이 > 내 기억 (기억 기획서 3-1): 달이 기억하는 것을 보고, 숨기고, 되돌리고, 지우기 ──
 // 기억은 기기에 저장하지 않고, 화면을 닫으면 비운다. 읽기·바꾸기는 모두 my-memory 함수가 한다
-let _mem = { items: [], view: 'main', filter: 'all', busy: false, seq: 0, back: null };
+let _mem = { uid: null, items: [], view: 'main', filter: 'all', busy: false, seq: 0, back: null };
 
 function _memEl(id) { return document.getElementById(id); }
 async function _memCall(body) {
+  // 다른 탭에서 계정이 바뀌었으면 화면을 연 회원의 기억이 아니므로 보내지 않는다
+  const { data } = await sb.auth.getSession();
+  if (!data || !data.session || data.session.user.id !== _mem.uid) throw new Error('다른 계정');
   const d = await sb.functions.invoke('my-memory', { body });
   if (d.error) throw d.error;
-  return Array.isArray(d.data && d.data.items) ? d.data.items : [];
+  return { items: Array.isArray(d.data && d.data.items) ? d.data.items : [], gone: !!(d.data && d.data.gone) };
 }
 async function openMemory() {
   if (typeof currentUser === 'undefined' || !currentUser) return;
   const el = _memEl('memory-screen'); if (!el) return;
   const seq = _mem.seq + 1;
-  _mem = { items: [], view: 'main', filter: 'all', busy: false, seq, back: document.activeElement };
+  _mem = { items: [], view: 'main', filter: 'all', busy: false, seq, back: document.activeElement, uid: currentUser.id };
   el.hidden = false; el.scrollTop = 0;
   _memTitle();
   _memEl('mem-body').innerHTML = '<p class="mem-lead" role="status">불러오는 중이에요…</p>';
   el.focus({ preventScroll: true });
   try {
-    const items = await _memCall({ action: 'list' });
+    const { items } = await _memCall({ action: 'list' });
     if (_mem.seq !== seq || el.hidden) return;
     _mem.items = items; _memPaint();
   } catch (_) {
@@ -32,8 +35,21 @@ function closeMemory() {
   _memCloseSheet();
   _memEl('memory-screen').hidden = true;
   _memEl('mem-body').innerHTML = '';
-  _mem = { items: [], view: 'main', filter: 'all', busy: false, seq: _mem.seq + 1, back: null };
+  _mem = { items: [], view: 'main', filter: 'all', busy: false, seq: _mem.seq + 1, back: null, uid: null };
   if (back && back.focus) back.focus({ preventScroll: true });
+}
+// 로그아웃하거나 다른 회원으로 바뀌면 열려 있던 화면을 비우고 닫는다 (auth.js에서 부름)
+function memoryOnAuth(uid) {
+  if (_mem.uid && _mem.uid !== uid) closeMemory();
+}
+// 숨기거나 지운 뒤에는 이미 받아 둔 오늘 예보를 대화에 넘기지 않는다 (예보 글에 그 내용이 있을 수 있음)
+function _memForecastOff(uid) {
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith(`forecast:${uid}:`)).forEach(k => {
+      const s = JSON.parse(localStorage.getItem(k) || 'null');
+      if (s) localStorage.setItem(k, JSON.stringify({ ...s, nochat: true }));
+    });
+  } catch (_) {}
 }
 function memoryBack() {
   if (_mem.view === 'hidden') { _mem.view = 'main'; _memPaint(); _memEl('memory-screen').scrollTop = 0; } else closeMemory();
@@ -118,8 +134,8 @@ function _memOpen(id) {
   let act = '';
   if (it.can_hide) act += it.hidden
     ? _memBtn('mem-show', '다시 쓰기', '달이 이 기억을 다시 참고해요.')
-    : _memBtn('mem-hide', '숨기기', '다음부터 참고하지 않아요. 언제든 되돌릴 수 있어요.');
-  if (it.can_delete) act += _memBtn('mem-rm red', '지우기', '완전히 사라져요. 되돌릴 수 없어요.');
+    : _memBtn('mem-hide', '숨기기', '다음부터 참고하지 않아요. 적어 둔 기록과 메모는 그대로예요.');
+  if (it.can_delete) act += _memBtn('mem-rm red', '지우기', '되돌릴 수 없어요. 다시 이야기하면 새로 기억할 수 있어요.');
   else act += `<p class="mem-foot">${!it.can_hide ? '예정일을 계산하는 바탕이라 숨길 수 없어요. 생리 기록을 고치면 함께 바뀌어요.'
     : it.from === '리포트' ? '리포트에서 나온 기억이라 숨기기만 할 수 있어요.'
     : `${it.from === '메모' ? '메모와 답' : '기록'}에서 나온 기억이라 숨기기만 할 수 있어요. 바탕이 된 기록을 지우면 기억도 함께 사라져요.`}</p>`;
@@ -139,14 +155,15 @@ function _memAsk(title, text, label, body) {
 }
 async function _memDo(body, done) {
   if (_mem.busy) return;
-  const seq = _mem.seq, s = _memEl('mem-sheet');
+  const seq = _mem.seq, uid = _mem.uid, s = _memEl('mem-sheet');
   _mem.busy = true;
   s.querySelectorAll('.mem-b').forEach(b => { b.disabled = true; });
   try {
-    const items = await _memCall(body);
+    const { items, gone } = await _memCall(body);
+    if (body.action !== 'show') _memForecastOff(uid);
     if (_mem.seq !== seq) return;
     _mem.items = items; _mem.busy = false;
-    _memCloseSheet(); _memPaint(); showToast(done);
+    _memCloseSheet(); _memPaint(); showToast(gone ? '이미 없는 기억이에요' : done);
   } catch (_) {
     if (_mem.seq !== seq) return;
     _mem.busy = false;
