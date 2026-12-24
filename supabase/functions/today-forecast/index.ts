@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     if (authData.user.id !== user_id) return errorRes("본인 기록만 이용할 수 있어요.", 403);
 
     const { data: periods } = await db.from("period_records").select("start_date, end_date").eq("user_id", user_id).lte("start_date", date);
-    const { data: logsRaw } = await db.from("daily_logs").select("log_date, mood, symptom, energy, memo, tag_question, tag_answer, sleep_quality, sleep_hours, weight")
+    const { data: logsRaw } = await db.from("daily_logs").select("log_date, mood, symptom, energy, memo, tag_question, tag_answer, sleep_quality, sleep_hours, weight, etc")
       .eq("user_id", user_id).lt("log_date", date).order("log_date", { ascending: true });
     const { data: reps } = await db.from("cycle_reports").select("ai_analysis").eq("user_id", user_id)
       .lte("created_at", `${date}T00:00:00+09:00`).order("created_at", { ascending: false }).limit(1);
@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
     try { r = await buildForecast(inp, callAI, plan); }
     catch { await refund(); return errorRes("예보를 만드는 중 오류가 발생했어요.", 500); }
     if (!r) { await refund(); return okRes({ lines: null, hook: "기록 없음", engine: FENGINE }); }
-    return okRes({ lines: r.lines, hook: r.hook, tag: r.tag, tops: r.tops ?? [], season: r.season, engine: r.engine });
+    return okRes({ lines: r.lines, hook: r.hook, tag: r.tag, tops: r.tops ?? [], season: r.season, engine: r.engine, nochat: r.nochat });
   } catch {
     return errorRes("서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500);
   }

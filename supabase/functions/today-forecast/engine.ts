@@ -5,16 +5,16 @@
 // 계절 계산·증상 묶음은 리포트·질문 엔진과 같은 규칙. 오늘 이전 기록만 사용(아침에 보는 예보).
 
 export const FMODEL = "claude-haiku-5-5";
-export const FENGINE = "2026-12-24.f5";
+export const FENGINE = "2026-12-24.f6";
 
 export type FLog = { log_date: string; mood: string[] | null; symptom: string[] | null; energy: string[] | null;
   memo: string | null; tag_question: string | null; tag_answer: string | null;
-  sleep_quality?: string | null; sleep_hours?: number | null; weight?: number | null };
+  sleep_quality?: string | null; sleep_hours?: number | null; weight?: number | null; etc?: string[] | null };
 export type FPeriod = { start_date: string; end_date: string };
 // 회원별 메모리(user_memory) 한 항목. memory가 주어지면 이유 단서·원래 있는 증상·지난 리포트 제안·생리 전 신호를 여기서 읽는다
 export type FMem = { kind: string; key: string; summary: string; facts: any; evidence: any; status: string; hidden_by_user?: boolean };
 export type FInput = { date: string; periods: FPeriod[]; logs: FLog[]; report: any | null; memory?: FMem[] | null };
-export type FResult = { lines: string[]; hook: string; tag: string | null; tops?: string[]; season: string | null; ai: boolean; retried: boolean; fellBack: boolean; engine: string; facts?: string };
+export type FResult = { lines: string[]; nochat?: boolean; hook: string; tag: string | null; tops?: string[]; season: string | null; ai: boolean; retried: boolean; fellBack: boolean; engine: string; facts?: string };
 
 const dayMemo = new Map<string, number>();
 const fDay = (s: string) => {
@@ -225,7 +225,11 @@ function scan(inp: FInput) {
   const stressDays = recent.filter((l) => tagsOf(l).some((t) => groupOf(t) === "마음이 흔들리는 쪽")).length;
   const ws = logs.filter((l) => typeof l.weight === "number" && l.weight > 0 && fDay(l.log_date) >= D - 60) as (FLog & { weight: number })[];
   const thinner = ws.length >= 2 && ws[ws.length - 1].weight <= ws[0].weight * 0.95; // 두 달 안에 5% 넘게 줄었을 때만
-  const late = { overdue, gap, min: lens.length ? Math.min(...lens) : 0, max: lens.length ? Math.max(...lens) : 0, n: lens.length, stress: stressDays >= 2, thinner };
+  // 목표가 '임신 준비'인 사람만: 이번 사이클에 기록한 관계일(피임 표시 없는 날) 중 마지막에서 며칠 지났는지. 지연 안내의 검사 시점에만 쓰고 AI에는 넘기지 않는다
+  const ttc = (inp.memory ?? []).some((m) => m.kind === "goal" && m.status === "active" && !m.hidden_by_user && m.facts?.goal === "임신 준비");
+  const sex = ttc ? logs.filter((l) => fDay(l.log_date) >= start && (l.etc ?? []).includes("성관계") && !(l.etc ?? []).includes("피임")) : [];
+  const sinceSex = sex.length ? D - fDay(sex[sex.length - 1].log_date) : null;
+  const late = { ttc, sinceSex, overdue, gap, min: lens.length ? Math.min(...lens) : 0, max: lens.length ? Math.max(...lens) : 0, n: lens.length, stress: stressDays >= 2, thinner };
 
   return { now, avgLen, start, late, memUsed: useMem ? mem.length : null, logged: here.logged, bad: reps(here, false), good: reps(here, true),
     turning, turnWhen: now.sday === 1 ? "오늘" : "내일", turn, y: { groups: yGroups, sleep: ySleep }, cares, premonition, goals, causesOf };
@@ -241,8 +245,8 @@ const LONG_GAP = 90;    // 오래 이어짐: 진료 권유
 const addDays = (s: string, n: number) => new Date((fDay(s) + n) * 86400000).toISOString().slice(0, 10);
 
 // 지연 안내를 하는 날인가: 예정일 다음 날부터 4일 간격 + 지금까지 가장 긴 주기를 처음 넘긴 날. 90일이 넘으면 일주일 간격
-const lateDay = (l: { overdue: number; gap: number; max: number; n: number }) =>
-  l.overdue >= 1 && (l.gap >= LONG_GAP ? (l.gap - LONG_GAP) % 7 === 0 : (l.overdue - 1) % LATE_EVERY === 0 || (l.n >= 3 && l.gap === l.max + 1));
+const lateDay = (l: { overdue: number; gap: number; max: number; n: number; ttc: boolean }) =>
+  l.overdue >= 1 && (l.gap >= LONG_GAP ? (l.gap - LONG_GAP) % 7 === 0 : (l.overdue - 1) % LATE_EVERY === 0 || (!l.ttc && l.n >= 3 && l.gap === l.max + 1));
 
 function planDay(inp: FInput, hist: Plan[]): Plan | null {
   const f = scan(inp);
@@ -306,16 +310,25 @@ export function planForecast(inp: FInput): Plan | null {
 
 // 지연 안내 문장 (코드만, AI 없음). 근거: NHS·질병관리청 안내에 있는 것만 가능성으로. 잠 부족·피로·술은 이유로 말하지 않는다
 export function lateLines(p: Plan): string[] {
-  const l = JSON.parse(p.text!) as { overdue: number; gap: number; min: number; max: number; n: number; stress: boolean; thinner: boolean };
+  const l = JSON.parse(p.text!) as { overdue: number; gap: number; min: number; max: number; n: number; stress: boolean; thinner: boolean; ttc: boolean; sinceSex: number | null };
   const v = Math.floor((l.overdue - 1) / LATE_EVERY);
   if (p.angle === "오래") return [`마지막 생리를 시작한 지 ${l.gap}일이 됐어요.`, "그사이 생리를 했다면 기록을 빠뜨렸을 수 있으니 남겨 주세요.", "정말 없었다면 산부인과 진료를 한번 받아 보는 게 좋아요."];
+  const lead = l.overdue === 1 ? "예정일이 하루 지났어요." : `예정일이 ${l.overdue}일 지났어요.`;
+  // 임신을 준비하는 사람 (NHS: 검사는 예정일이 지난 첫날부터, 예정일을 모르면 마지막 관계 뒤 21일부터. 음성이면 며칠 뒤 다시, 두 번 음성인데 생리가 없으면 진료)
+  // 화면을 남이 볼 수 있어서 '성관계'라는 말은 쓰지 않는다
+  if (l.ttc) {
+    // 주기가 고른 사람은 하루만 늦어도 '넘김'이 되므로, 여기서는 지난 날수(v)로만 나눈다. 9일째부터는 최근 날과 상관없이 진료까지 안내
+    if (v < 2 && l.sinceSex !== null && l.sinceSex < 21) return [lead, "임신 검사는 지금부터 해 볼 수 있어요.", "기록해 둔 날로 보면 조금 이를 수 있어서, 음성이면 며칠 뒤 한 번 더 해 봐요."];
+    if (v >= 1) return [lead, "임신 검사가 음성이었다면 며칠 간격을 두고 한 번 더 해 봐요.", "두 번 다 음성인데 생리가 없다면 진료를 받아 보는 게 좋아요."];
+    return [lead, l.sinceSex !== null ? "기록해 둔 날로 보면, 지금 임신 검사를 해 봐도 좋은 때예요." : "임신 검사는 지금부터 해 볼 수 있어요.", "음성인데 생리가 계속 없으면 며칠 뒤 한 번 더 해 봐요."];
+  }
   if (p.angle === "넘김") return [
     l.n >= 3 ? `예정일이 ${l.overdue}일 지나서, 지금까지 가장 길었던 ${l.max}일보다 길어졌어요.` : `예정일이 ${l.overdue}일 지났어요.`,
     "임신 가능성이 있다면 검사로 먼저 확인해 보는 게 좋아요.", "한 번 늦어지는 일은 드물지 않지만, 걱정되면 진료를 받아 봐요."];
   const why = l.thinner ? "체중이 짧은 사이에 많이 줄면 생리가 늦어지기도 해요."
     : l.stress ? ["요즘 마음이 흔들린 날이 있었는데, 스트레스로 늦어지기도 해요.", "마음 쓸 일이 많을 때는 생리가 조금 늦어지기도 해요."][v % 2]
     : ["스트레스나 몸 상태에 따라 며칠씩 달라지기도 해요.", "주기는 그때그때 며칠씩 달라지기도 해요."][v % 2];
-  return [l.overdue === 1 ? "예정일이 하루 지났어요." : `예정일이 ${l.overdue}일 지났어요.`,
+  return [lead,
     ...(l.n >= 3 ? [`지난 주기가 ${l.min}일에서 ${l.max}일 사이라, 아직 그 안이에요.`] : []), why];
 }
 
@@ -404,7 +417,8 @@ export const planNeedsAI = (p: Plan) => p.theme !== "late" && p.theme !== "쉬�
 export async function buildForecast(inp: FInput, callAI: (msgs: { role: string; content: string }[]) => Promise<string>, plan: Plan | null = planForecast(inp)): Promise<FResult | null> {
   const p = plan;
   if (!p) return null;
-  const out = { hook: p.hook, tag: planNeedsAI(p) ? p.theme : null, tops: p.tops, season: `${p.season} ${p.sday}일차`, engine: FENGINE };
+  const nochat = p.theme === "late" && JSON.parse(p.text!).ttc === true; // 관계일을 쓴 안내는 앱이 대화 AI로 넘기지 않게 표시
+  const out = { nochat, hook: p.hook, tag: planNeedsAI(p) ? p.theme : null, tops: p.tops, season: `${p.season} ${p.sday}일차`, engine: FENGINE };
   if (!planNeedsAI(p)) {
     const lines = p.theme === "late" ? lateLines(p) : REST[p.hook][p.dayN % 3];
     return { ...out, lines, ai: false, retried: false, fellBack: false };
