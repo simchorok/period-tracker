@@ -44,7 +44,7 @@ function _chatGreeting() {
 function _chatForecast() {
   try {
     const s = JSON.parse(localStorage.getItem(`forecast:${_chat.uid}:${_chat.day}`) || 'null');
-    if (s && s.nochat) return ''; // 서버가 대화 AI에 넘기지 말라고 표시한 안내
+    if (s && s.nochat) return ''; // 관계일 기록에서 나온 안내는 대화 AI에 넘기지 않는다
     if (s && Array.isArray(s.lines)) return s.lines.join(' ').slice(0, 300);
   } catch (_) {}
   return '';
