@@ -199,12 +199,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // 오늘의 예보 (작업 기획서 E): 서버 today-forecast가 지난 기록·회원 메모리로 2~3줄을 만들어 준다.
 // 하루 한 번만 받아 기기에 저장 (사용자·날짜별). 아래에 식단 한 줄, 가을엔 몸무게 한 줄을 작게 붙인다.
+// 날마다 돌려 보여 준다 (작업 기획서 [20])
 const FORECAST_DIET = {
-  winter: '철분이 많은 살코기·시금치·두부를 챙기고, 운동은 가볍게 해 봐요.',
-  spring: '단백질과 채소를 고루 먹고, 근력 운동을 조금 늘려 봐도 좋아요.',
-  summer: '단백질을 충분히 챙기고, 강도 있는 운동도 괜찮아요.',
-  autumn: '짠 음식을 줄이면 붓기가 덜할 수 있어요. 운동은 요가나 가벼운 유산소로요.',
+  winter: [
+    '철분이 많은 살코기·시금치·두부를 챙기고, 운동은 가볍게 해 봐요.',
+    '따뜻한 국물이나 차로 몸을 데우고, 가벼운 스트레칭을 해 봐요.',
+    '미역국이나 달걀처럼 편하게 먹을 수 있는 걸 챙겨 봐요.',
+    '물을 조금씩 자주 마시고, 짧게 걷는 정도면 충분해요.',
+  ],
+  spring: [
+    '단백질과 채소를 고루 먹고, 근력 운동을 조금 늘려 봐도 좋아요.',
+    '제철 채소 한 접시를 더하고, 평소보다 조금 더 걸어 봐요.',
+    '아침에 달걀이나 요거트로 단백질을 챙겨 봐요.',
+    '새로운 운동을 가볍게 시작해 봐도 좋아요.',
+  ],
+  summer: [
+    '단백질을 충분히 챙기고, 강도 있는 운동도 괜찮아요.',
+    '물을 넉넉히 마시고, 좋아하는 운동을 즐겨 봐요.',
+    '색이 다른 채소를 두세 가지 섞어 먹어 봐요.',
+    '운동한 날엔 단백질과 밥을 같이 챙겨 먹어요.',
+  ],
+  autumn: [
+    '짠 음식을 줄이면 붓기가 덜할 수 있어요. 운동은 요가나 가벼운 유산소로요.',
+    '출출할 땐 견과류나 바나나를 곁에 두어 봐요.',
+    '밥은 거르지 말고, 저녁엔 천천히 걸어 봐요.',
+    '카페인을 조금 줄이고, 따뜻한 차로 바꿔 봐도 좋아요.',
+  ],
 };
+// 날짜 번호 (하루에 하나씩 넘어가서 어제와 같은 문장이 나오지 않게)
+function _forecastDayNo(day) { const [y, m, d] = String(day).split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 86400000); }
 const FORECAST_WEIGHT = '몸무게가 1~2kg 늘어도 붓기일 수 있어요.';
 let _forecastLoading = null;
 
@@ -213,8 +236,9 @@ function _forecastPaint(card, body, lines, phase) {
   const esc = (t) => (typeof escapeHtml === 'function' ? escapeHtml(t) : t);
   let html = (lines || []).map((t, i) => `<p class="${i === 0 ? 'h-ins-lead' : 'h-ins-p'}">${esc(t)}</p>`).join('');
   const small = [];
-  if (phase && FORECAST_DIET[phase]) small.push(FORECAST_DIET[phase]);
-  if (phase === 'autumn' && typeof hasAnyWeight === 'function' && hasAnyWeight()) small.push(FORECAST_WEIGHT);
+  const no = _forecastDayNo(getTodayStr());
+  if (phase && FORECAST_DIET[phase]) small.push(FORECAST_DIET[phase][no % FORECAST_DIET[phase].length]);
+  if (phase === 'autumn' && no % 4 === 0 && typeof hasAnyWeight === 'function' && hasAnyWeight()) small.push(FORECAST_WEIGHT);
   if (small.length) html += `<p class="h-ins-small">${small.map(esc).join(' ')}</p>`;
   body.innerHTML = html;
   insightSync();
