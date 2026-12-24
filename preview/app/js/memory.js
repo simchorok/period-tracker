@@ -42,9 +42,10 @@ function closeMemory() {
 function memoryOnAuth(uid) {
   if (_mem.uid && _mem.uid !== uid) closeMemory();
 }
-// 숨기거나 지운 뒤에는 이미 받아 둔 오늘 예보를 대화에 넘기지 않는다 (예보 글에 그 내용이 있을 수 있음)
+// 숨기거나 되돌리거나 지운 뒤: 이미 받아 둔 오늘 예보는 대화에 넘기지 않고, 공유 재료는 지워 다음 공유 때 새로 받는다
 function _memForecastOff(uid) {
   try {
+    Object.keys(localStorage).filter(k => k.startsWith(`share-mat:${uid}:`)).forEach(k => localStorage.removeItem(k));
     Object.keys(localStorage).filter(k => k.startsWith(`forecast:${uid}:`)).forEach(k => {
       const s = JSON.parse(localStorage.getItem(k) || 'null');
       if (s) localStorage.setItem(k, JSON.stringify({ ...s, nochat: true }));
@@ -134,8 +135,8 @@ function _memOpen(id) {
   let act = '';
   if (it.can_hide) act += it.hidden
     ? _memBtn('mem-show', '다시 쓰기', '달이 이 기억을 다시 참고해요.')
-    : _memBtn('mem-hide', '숨기기', '다음부터 참고하지 않아요. 적어 둔 기록과 메모는 그대로예요.');
-  if (it.can_delete) act += _memBtn('mem-rm red', '지우기', '되돌릴 수 없어요. 다시 이야기하면 새로 기억할 수 있어요.');
+    : _memBtn('mem-hide', '숨기기', '다음부터 참고하지 않아요. 적어 둔 기록과 메모는 그대로 남아 리포트와 대화에 쓰일 수 있어요.');
+  if (it.can_delete) act += _memBtn('mem-rm red', '지우기', '되돌릴 수 없어요. 기록에 남은 답이나 다음 대화에서 다시 기억할 수 있어요.');
   else act += `<p class="mem-foot">${!it.can_hide ? '예정일을 계산하는 바탕이라 숨길 수 없어요. 생리 기록을 고치면 함께 바뀌어요.'
     : it.from === '리포트' ? '리포트에서 나온 기억이라 숨기기만 할 수 있어요.'
     : `${it.from === '메모' ? '메모와 답' : '기록'}에서 나온 기억이라 숨기기만 할 수 있어요. 바탕이 된 기록을 지우면 기억도 함께 사라져요.`}</p>`;
@@ -160,7 +161,7 @@ async function _memDo(body, done) {
   s.querySelectorAll('.mem-b').forEach(b => { b.disabled = true; });
   try {
     const { items, gone } = await _memCall(body);
-    if (body.action !== 'show') _memForecastOff(uid);
+    _memForecastOff(uid);
     if (_mem.seq !== seq) return;
     _mem.items = items; _mem.busy = false;
     _memCloseSheet(); _memPaint(); showToast(gone ? '이미 없는 기억이에요' : done);
