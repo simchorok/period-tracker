@@ -1,9 +1,9 @@
-// today-forecast — 홈 '오늘의 예보' (작업 기획서 E)
-// 코드가 지난 기록에서 오늘 올 수 있는 결 하나를 고르고(engine.ts), 회원 메모리에서 이유 단서·지난 제안·생리 전 신호를 더해
+// today-forecast — 홈 '오늘의 예보' (작업 기획서 E, [20])
+// 코드가 오늘 할 이야기 하나를 고르고(engine.ts: 어제 기록·이맘때 반복·돌봄·목표·지연 안내), 회원 메모리에서 이유 단서를 더해
 // AI가 2~3줄로 풀어 준다. 앱은 하루 한 번 받아 저장해 두고 다시 부르지 않는다. 서버 한도는 하루 3회.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { loadMemory, refreshMemoryDaily, type MemRow } from "../_shared/memory.ts";
-import { buildForecast, pickForecast, fCheck, FENGINE, FMODEL, type FLog, type FPeriod } from "./engine.ts";
+import { buildForecast, planForecast, planNeedsAI, forecastPrompt, lateLines, fCheck, FENGINE, FMODEL, type FLog, type FPeriod } from "./engine.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -28,7 +28,7 @@ const okRes = (body: unknown) =>
 
 // 배포 검증용 지문: 엔진 함수와 상수
 const selfCheck = async () => {
-  const dump = JSON.stringify({ f: [pickForecast.toString(), buildForecast.toString(), fCheck.toString()], c: { FENGINE, FMODEL, FORECAST_DAILY_LIMIT } });
+  const dump = JSON.stringify({ f: [planForecast.toString(), forecastPrompt.toString(), lateLines.toString(), buildForecast.toString(), fCheck.toString()], c: { FENGINE, FMODEL, FORECAST_DAILY_LIMIT } });
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(dump)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
 
@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     if (authData.user.id !== user_id) return errorRes("본인 기록만 이용할 수 있어요.", 403);
 
     const { data: periods } = await db.from("period_records").select("start_date, end_date").eq("user_id", user_id).lte("start_date", date);
-    const { data: logsRaw } = await db.from("daily_logs").select("log_date, mood, symptom, energy, memo, tag_question, tag_answer")
+    const { data: logsRaw } = await db.from("daily_logs").select("log_date, mood, symptom, energy, memo, tag_question, tag_answer, sleep_quality, sleep_hours, weight")
       .eq("user_id", user_id).lt("log_date", date).order("log_date", { ascending: true });
     const { data: reps } = await db.from("cycle_reports").select("ai_analysis").eq("user_id", user_id)
       .lte("created_at", `${date}T00:00:00+09:00`).order("created_at", { ascending: false }).limit(1);
@@ -64,10 +64,10 @@ Deno.serve(async (req) => {
     const memory = await loadMemory(db, user_id).catch(() => [] as MemRow[]);
     const inp = { date, periods: (periods ?? []) as FPeriod[], logs: (logsRaw ?? []) as FLog[], report: reps?.[0]?.ai_analysis ?? null, memory };
 
-    // AI가 필요 없는 경우(기록 없음·예정일 지남·기록 부족)는 한도를 쓰지 않음
-    const pre: any = pickForecast(inp);
-    if (!pre || pre.hook === "예정일 지남") return okRes({ lines: null, hook: pre?.hook ?? "기록 없음", engine: FENGINE });
-    const noAI = pre.hook === "기록 부족";
+    // AI가 필요 없는 경우(기록 없음·지연 안내·기록 부족)는 한도를 쓰지 않음
+    const plan = planForecast(inp);
+    if (!plan) return okRes({ lines: null, hook: "기록 없음", engine: FENGINE });
+    const noAI = !planNeedsAI(plan);
 
     let usageId: string | null = null;
     if (!noAI) {
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
       return (out.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
     };
     let r;
-    try { r = await buildForecast(inp, callAI); }
+    try { r = await buildForecast(inp, callAI, plan); }
     catch { await refund(); return errorRes("예보를 만드는 중 오류가 발생했어요.", 500); }
     if (!r) { await refund(); return okRes({ lines: null, hook: "기록 없음", engine: FENGINE }); }
     return okRes({ lines: r.lines, hook: r.hook, tag: r.tag, tops: r.tops ?? [], season: r.season, engine: r.engine });
