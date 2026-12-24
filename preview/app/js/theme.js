@@ -290,7 +290,7 @@ function renderInsight(records) {
       try {
         // 지난 날짜 저장분은 지움
         Object.keys(localStorage).filter(k => k.startsWith(`forecast:${uid}:`) && k !== key).forEach(k => localStorage.removeItem(k));
-        localStorage.setItem(key, JSON.stringify({ lines, hook: data.hook || null, tag: data.tag || null, start }));
+        localStorage.setItem(key, JSON.stringify({ lines, hook: data.hook || null, tag: data.tag || null, start, nochat: data.nochat === true }));
       } catch (_) {}
       if (lines && lines.length) _forecastPaint(card, body, lines, info.key);
       else (body.innerHTML = '', insightSync());
