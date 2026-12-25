@@ -87,6 +87,7 @@ function claimHealthCache(uid) {
 }
 
 function showLoginScreen() {
+  if (typeof memoryOnAuth === 'function') memoryOnAuth(null);
   hideSplash();
   const app = document.getElementById('app-main');
   if (app) app.classList.remove('show');
@@ -123,6 +124,7 @@ async function showApp(user) {
 
   const isSameUser = currentUser && currentUser.id === user.id;
   const gen = _authGen;
+  if (typeof memoryOnAuth === 'function') memoryOnAuth(user.id);
   if (!isSameUser) { currentUser = null; claimHealthCache(user.id); }
 
   hideSplash();

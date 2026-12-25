@@ -13,7 +13,7 @@ export type FLog = { log_date: string; mood: string[] | null; symptom: string[] 
 export type FPeriod = { start_date: string; end_date: string };
 // 회원별 메모리(user_memory) 한 항목. memory가 주어지면 이유 단서·원래 있는 증상·지난 리포트 제안·생리 전 신호를 여기서 읽는다
 export type FMem = { kind: string; key: string; summary: string; facts: any; evidence: any; status: string; hidden_by_user?: boolean };
-export type FInput = { date: string; periods: FPeriod[]; logs: FLog[]; report: any | null; memory?: FMem[] | null };
+export type FInput = { date: string; periods: FPeriod[]; logs: FLog[]; report: any | null; memory?: FMem[] | null; hidden?: string[] };
 export type FResult = { lines: string[]; nochat?: boolean; hook: string; tag: string | null; tops?: string[]; season: string | null; ai: boolean; retried: boolean; fellBack: boolean; engine: string; facts?: string };
 
 const dayMemo = new Map<string, number>();
@@ -142,7 +142,11 @@ function scan(inp: FInput) {
   const useMem = Array.isArray(inp.memory);
   const memDates = (m: FMem) => [...(m.evidence?.dates ?? []), ...(m.evidence?.period_start ? [m.evidence.period_start] : [])] as string[];
   const mem = (inp.memory ?? []).filter((m) => m.status === "active" && !m.hidden_by_user && memDates(m).length > 0 && memDates(m).every((d) => d < inp.date));
-  const chronicSet = new Set(mem.filter((m) => m.key.startsWith("stmt|chronic|")).map((m) => canon(m.key.split("|")[2])));
+  // 본인이 숨긴 '원래 있는 증상'도 여기서는 계속 뺌 (숨겼더니 오히려 예보에 나오는 일이 없게)
+  const hiddenKeys = inp.hidden ?? [];
+  const chronicSet = new Set([...mem.map((m) => m.key), ...hiddenKeys].filter((k) => k.startsWith("stmt|chronic|")).map((k) => canon(k.split("|")[2])));
+  // 본인이 숨긴 계절 패턴: 기록에서 다시 계산해도 그 계절의 그 태그는 세지 않음
+  const hiddenPat = new Set(hiddenKeys.filter((k) => k.startsWith("pattern|")).map((k) => { const [, s, t] = k.split("|"); return `${s}|${canon(t ?? "")}`; }));
   const chronicTxt = useMem ? [] : logs.flatMap((l) => wordsOf(l).split(/[.!?\n]/)).filter((x) => /(만성|원래|평소에도)/.test(x)).map(nsp);
   const isChronic = (tg: string) => useMem ? chronicSet.has(tg) : tagKeys(tg).some((k) => chronicTxt.some((x) => x.includes(k)));
 
@@ -160,7 +164,7 @@ function scan(inp: FInput) {
     }
     const counts = new Map<string, { cycles: Set<number>; days: FLog[]; tags: Map<string, number> }>();
     for (const [ci, ls] of byCycle) for (const l of ls) for (const t of tagsOf(l)) {
-      if (isChronic(t)) continue;
+      if (isChronic(t) || hiddenPat.has(`${season}|${t}`)) continue;
       const g = groupOf(t);
       if (!counts.has(g)) counts.set(g, { cycles: new Set(), days: [], tags: new Map() });
       const c = counts.get(g)!; c.cycles.add(ci); if (!c.days.includes(l)) c.days.push(l); c.tags.set(t, (c.tags.get(t) ?? 0) + 1);

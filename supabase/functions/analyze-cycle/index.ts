@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { capMemory, loadMemory, refreshMemory, summarizeCares, summarizeCauses } from "../_shared/memory.ts";
+import { capMemory, loadHidden, loadMemory, refreshMemory, summarizeCares, summarizeCauses } from "../_shared/memory.ts";
 import { buildReportV2, MODEL_V2 } from "./report.ts";
 
 // ── 환경변수 ──────────────────────────────────────────
@@ -197,12 +197,14 @@ Deno.serve(async (req) => {
         ? list.findIndex((p: { start_date: string }) => p.start_date === period_start_date)
         : list.findIndex((p: { end_date: string }) => p.end_date === period_end_date);
       if (t >= 1) {
+        let hidden: string[]; // 본인이 숨긴 기억. 못 읽으면 숨긴 내용이 리포트에 남을 수 있어 한도를 쓰기 전에 멈춤
+        try { hidden = await loadHidden(db, user_id); } catch { return errorRes("서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500); }
         const q = await takeQuota(); if (!q) return quotaFail(q);
         let v2: unknown;
         // 회원 메모리: 원본에서 코드 항목을 다시 맞춘 뒤 읽음 (실패하면 메모리 없이 예전 방식)
         let memory = null;
         try { await refreshMemory(db, user_id); memory = await loadMemory(db, user_id); } catch { memory = null; }
-        try { v2 = await buildReportV2(db, user_id, list, t, { memory }); }
+        try { v2 = await buildReportV2(db, user_id, list, t, { memory, hidden }); }
         catch { await refund(); return errorRes("AI 분석 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500); }
         const aiAnalysisV2 = JSON.stringify(v2);
         const { error: insertErrorV2 } = await db

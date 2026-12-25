@@ -1,9 +1,9 @@
 // v2 리포트 엔진 — index.ts에서 분리 (비교 테스트가 같은 코드를 쓰도록). 작업 기획서 J: 회원 메모리를 읽고 '묶음 발견'을 만든다
-import { selectMemory, type MemRow } from "../_shared/memory.ts";
+import { hiddenOf, selectMemory, type MemRow } from "../_shared/memory.ts";
 const claudeApiKey = Deno.env.get("ANTHROPIC_API_KEY")!;
 export const MODEL_V2 = "claude-haiku-5-5"; // v2 리포트 모델 (응답 앞에 thinking 블록이 올 수 있어 텍스트 블록만 읽음)
 export const ENGINE = "2026-12-16.v18"; // 리포트에 저장되는 엔진 버전 (기억 비교 시 규칙 차이 판단)
-export type ReportOpts = { model?: string; memory?: MemRow[] | null };
+export type ReportOpts = { model?: string; memory?: MemRow[] | null; hidden?: string[] };
 
 // ── v2 리포트 엔진 (작업 기획서 A의 analyze-cycle-lab v11에서 옮겨옴) ──
 const toDay = (s: string) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
@@ -140,6 +140,7 @@ const parse = (raw: string) => {
 // periods: 오래된 순 생리 기록, t: 이번 리포트를 여는 새 생리의 위치(직전 사이클을 분석)
 export async function buildReportV2(db: any, user_id: string, periods: { start_date: string; end_date: string }[], t: number, opts: ReportOpts = {}): Promise<any> {
   const k0 = Math.max(0, t - 6);
+  const hid = hiddenOf(opts.hidden); // 본인이 숨긴 기억: 기록에서 다시 계산할 때도 뺌
 
   const rawLens: number[] = [];
   for (let k = k0; k < t; k++) rawLens.push(toDay(periods[k + 1].start_date) - toDay(periods[k].start_date));
@@ -181,7 +182,7 @@ export async function buildReportV2(db: any, user_id: string, periods: { start_d
   const chronicSentences = (allText ?? []).flatMap((r: { tag_answer: string | null; memo: string | null }) => `${r.tag_answer ?? ""} ${r.memo ?? ""}`.split(/[.!?\n]|(?<=[가-힣])\s{2,}/))
     .filter((x: string) => /(만성|원래|평소에도)/.test(x)).map((x: string) => x.replace(/\s/g, ""));
   const chronic = [...symptomTags].filter((tg) => chronicKeysOf(tg).some((k) => chronicSentences.some((x: string) => x.includes(k))));
-  const usable = (tg: string) => !chronic.includes(tg);
+  const usable = (tg: string) => !chronic.includes(tg) && !hid.chronic(tg);
 
   const inCyc = (ci: number, s: Season) => placed.filter((p) => p.cyc === ci && p.season === s);
   const hist = (s: Season) => placed.filter((p) => p.season === s && p.cyc !== newIdx); // 리포트 대상 포함, 새 생리 제외
@@ -195,7 +196,7 @@ export async function buildReportV2(db: any, user_id: string, periods: { start_d
     const inS = hist(s), cycSet = new Set(inS.map((p) => p.cyc));
     const m = new Map<string, { cs: Set<number>; sd: number[] }>();
     for (const p of inS) for (const tg of tagsOf(p)) {
-      if (!usable(tg)) continue;
+      if (!usable(tg) || hid.pattern(s, tg)) continue;
       if (!m.has(tg)) m.set(tg, { cs: new Set(), sd: [] });
       m.get(tg)!.cs.add(p.cyc); m.get(tg)!.sd.push(p.sday);
     }
@@ -316,10 +317,12 @@ export async function buildReportV2(db: any, user_id: string, periods: { start_d
   // ── 기억 (B 방식: 매번 원본에서 계산. A 방식으로 옮길 때는 이 블록만 테이블 읽기로 교체) ──
   const memLines: string[] = [], saidLines: string[] = [], missed: string[] = [];
   // (ai) 지난 리포트: 이번 리포트보다 먼저 끝난 생리 기준 최근 3개
-  const { data: pastRows } = await db.from("cycle_reports").select("ai_analysis").eq("user_id", user_id)
+  const { data: pastRows } = await db.from("cycle_reports").select("ai_analysis, period_start_date").eq("user_id", user_id)
     .lt("period_end_date", periods[t].end_date).order("period_end_date", { ascending: false }).limit(3);
   const pastParsed = (pastRows ?? []).map((r: { ai_analysis: any }) => { try { return typeof r.ai_analysis === "string" ? JSON.parse(r.ai_analysis) : r.ai_analysis; } catch { return r.ai_analysis; } });
-  const past = pastParsed.filter((r: any) => r?.v === 2);
+  // 지난 리포트에서 본인이 숨긴 말은 빼고 봄 (열쇠: said|사이클 시작일|순서)
+  const past = pastParsed.map((r: any, i: number) => r?.v !== 2 ? r : { ...r, discoveries: (r.discoveries ?? []).filter((_: any, di: number) => !hid.has(`said|${pastRows![i].period_start_date}|${di}`)) })
+    .filter((r: any) => r?.v === 2);
   {
     // (user) 사람 단위: 최근 24사이클 전체에서 주기 이력·계절 에너지·오래된 패턴
     const kA = Math.max(0, t - 24);
@@ -351,7 +354,7 @@ export async function buildReportV2(db: any, user_id: string, periods: { start_d
       const groups = [...by.entries()].filter(([k]) => k.endsWith(`|${se}`)).map(([, g]) => g).filter((g) => g.days > 0);
       const tags = new Set(groups.flatMap((g) => [...g.tags]));
       for (const tg of tags) {
-        if (!usable(tg)) continue;
+        if (!usable(tg) || hid.pattern(se, tg)) continue;
         const seen = groups.filter((g) => g.tags.has(tg)).length;
         if (seen >= 3 && seen / groups.length >= 0.6) pats.push({ se, tg, seen, total: groups.length });
       }
@@ -370,6 +373,7 @@ export async function buildReportV2(db: any, user_id: string, periods: { start_d
     if (last && prevStart && last.cycle?.start === prevStart && prev >= 0) for (const d of last.discoveries ?? []) {
       const b = d.basis ?? {}, key = String(d.key ?? ""); if (!key) continue;
       const [k, s0, tg] = key.split("|"); const se = s0 as Season;
+      if (tg && (hid.pattern(s0, tg) || hid.chronic(tg))) continue;
       const said = "지난번 리포트에서";
       const en = (ci: number) => inCyc(ci, se).map((x) => x.energyScore).filter((x): x is number => x !== null);
       if (k === "energy" && SEASONS.includes(se)) {
@@ -462,7 +466,7 @@ export async function buildReportV2(db: any, user_id: string, periods: { start_d
   let prevReport = "";
   const a0: any = pastParsed[0];
   if (saidLines.length) prevReport = saidLines.join("\n").slice(0, 900);
-  else if (a0) prevReport = (typeof a0 === "string" ? [a0] : [a0.summary, ...(a0.discoveries ?? []).map((d: any) => d.title), a0.pattern, a0.encouragement]).filter(Boolean).join("\n").slice(0, 900);
+  else if (a0 && a0.v !== 2) prevReport = (typeof a0 === "string" ? [a0] : [a0.summary, ...(a0.discoveries ?? []).map((d: any) => d.title), a0.pattern, a0.encouragement]).filter(Boolean).join("\n").slice(0, 900);
 
   const candLines = uniq.map((c) => `${c.id} [${c.kind}] ${c.claim}`);
 

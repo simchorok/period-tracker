@@ -2,7 +2,7 @@
 // 코드가 오늘 할 이야기 하나를 고르고(engine.ts: 어제 기록·이맘때 반복·돌봄·목표·지연 안내), 회원 메모리에서 이유 단서를 더해
 // AI가 2~3줄로 풀어 준다. 앱은 하루 한 번 받아 저장해 두고 다시 부르지 않는다. 서버 한도는 하루 3회.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { loadMemory, refreshMemoryDaily, type MemRow } from "../_shared/memory.ts";
+import { loadHidden, loadMemory, refreshMemoryDaily, type MemRow } from "../_shared/memory.ts";
 import { buildForecast, planForecast, planNeedsAI, forecastPrompt, lateLines, fCheck, FENGINE, FMODEL, type FLog, type FPeriod } from "./engine.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -62,7 +62,8 @@ Deno.serve(async (req) => {
     // 회원 메모리: 하루 한 번 원본에서 다시 맞추고(AI 없음) 읽기. 실패해도 예보는 기록만으로
     try { await refreshMemoryDaily(db, user_id); } catch { /* 무시 */ }
     const memory = await loadMemory(db, user_id).catch(() => [] as MemRow[]);
-    const inp = { date, periods: (periods ?? []) as FPeriod[], logs: (logsRaw ?? []) as FLog[], report: reps?.[0]?.ai_analysis ?? null, memory };
+    const hidden = await loadHidden(db, user_id); // 본인이 숨긴 기억. 못 읽으면 만들지 않음(아래 catch → 앱이 다음에 다시 부름)
+    const inp = { date, periods: (periods ?? []) as FPeriod[], logs: (logsRaw ?? []) as FLog[], report: reps?.[0]?.ai_analysis ?? null, memory, hidden };
 
     // AI가 필요 없는 경우(기록 없음·지연 안내·기록 부족)는 한도를 쓰지 않음
     const plan = planForecast(inp);
