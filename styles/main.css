@@ -1674,3 +1674,52 @@ html[data-mode="light"] .btn.solid{background:var(--ink); color:#FFFFFF}
     .cal-top{background-size:100% 100vh}
   }
 }
+
+/* ═══════════════ 마이 > 내 기억 (기억 기획서 3-1) ═══════════════ */
+.mem-screen{position:absolute; inset:0; z-index:90; overflow-y:auto; -webkit-overflow-scrolling:touch; color:var(--t1);
+  padding:calc(10px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom)); background-color:var(--bg);
+  background-image:radial-gradient(70% 45% at 8% 4%,var(--b1),rgba(0,0,0,0) 70%),radial-gradient(70% 40% at 100% 48%,var(--b2),rgba(0,0,0,0) 70%),radial-gradient(70% 40% at 0% 82%,var(--b3),rgba(0,0,0,0) 70%); background-attachment:local}
+html[data-mode="dark"] .mem-screen{background-image:radial-gradient(80% 45% at 0% 20%,color-mix(in srgb,var(--b1) 60%,transparent),rgba(0,0,0,0) 70%),radial-gradient(70% 40% at 100% 100%,color-mix(in srgb,var(--b2) 18%,transparent),rgba(0,0,0,0) 70%)}
+.mem-screen[hidden]{display:none}
+.mem-screen:focus,#mem-sheet .sheet:focus{outline:none}
+.mem-top{position:relative; height:44px; display:flex; align-items:center; justify-content:center}
+.mem-top h1{margin:0; font-family:var(--serif); font-weight:400; font-size:20px}
+.mem-back{position:absolute; left:-10px; top:0; width:44px; height:44px; border:0; background:none; color:var(--t1); display:grid; place-items:center; cursor:pointer}
+.mem-back svg{width:22px; height:22px}
+.mem-lead{margin:14px 4px 0; font-size:14px; line-height:1.65; color:var(--t2)}
+.mem-chips{display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 4px}
+.mem-chip{height:40px; padding:0 16px; border-radius:99px; border:1px solid color-mix(in srgb,var(--t1) 16%,transparent); background:none; font-size:13.5px; color:var(--t2); cursor:pointer}
+.mem-chip.on{background:var(--strong); color:var(--on-strong); border-color:transparent}
+.mem-g{margin:20px 4px 8px; font-size:13px; font-weight:600; color:var(--t2)}
+.mem-card{border-radius:24px; background:var(--surf); border:1px solid var(--surf-line); box-shadow:var(--surf-shadow); overflow:hidden}
+.mem-hid{margin-top:28px}
+.mem-row{width:100%; display:flex; align-items:center; gap:10px; padding:15px 16px 15px 18px; border:0; background:none; text-align:left; color:var(--t1); cursor:pointer}
+.mem-row + .mem-row{border-top:1px solid color-mix(in srgb,var(--t1) 8%,transparent)}
+.mem-row:active{background:color-mix(in srgb,var(--t1) 4%,transparent)}
+.mem-tx{flex:1; min-width:0}
+.mem-tx b{display:block; font-weight:500; font-size:15px; line-height:1.5; overflow-wrap:anywhere}
+.mem-tx span{display:block; margin-top:4px; font-size:12.5px; color:var(--t2)}
+.mem-foot{margin:18px 4px 0; font-size:12.5px; line-height:1.7; color:var(--t2)}
+.mem-del{display:block; margin:14px auto 0; height:44px; padding:0 18px; border:0; background:none; color:var(--t2); font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+.mem-empty{margin:96px 14px 40px; text-align:center}
+.mem-empty h3{margin:0; font-family:var(--serif); font-weight:400; font-size:22px; line-height:1.5}
+.mem-empty p{margin:12px 0 26px; font-size:14px; line-height:1.7; color:var(--t2)}
+.mem-orb{width:84px; height:84px; margin:0 auto 26px; border-radius:50%; background:var(--orb); box-shadow:0 14px 34px rgba(150,130,230,.3)}
+.mem-go{height:52px; padding:0 28px; border:0; border-radius:99px; background:var(--strong); color:var(--on-strong); font-size:15px; font-weight:600; cursor:pointer}
+#mem-sheet .sheet{max-height:86%; overflow-y:auto; color:var(--t1)}
+#mem-sheet h3{margin:8px 2px 0; font-family:var(--serif); font-weight:400; font-size:21px; line-height:1.5; overflow-wrap:anywhere}
+.mem-dl{margin:18px 0 20px; padding:14px 16px; border-radius:18px; background:color-mix(in srgb,var(--t1) 5%,transparent); font-size:13.5px; line-height:1.55}
+.mem-dl p{margin:0; display:flex; gap:14px}
+.mem-dl p + p{margin-top:8px}
+.mem-dl i{flex:0 0 52px; font-style:normal; color:var(--t2)}
+.mem-ask{margin:12px 2px 18px; font-size:14px; line-height:1.65; color:var(--t2)}
+.mem-b{display:block; width:100%; min-height:58px; margin-top:8px; padding:10px 18px; border-radius:18px; border:1px solid color-mix(in srgb,var(--t1) 14%,transparent); background:var(--surf); color:var(--t1); text-align:left; cursor:pointer}
+.mem-b b{display:block; font-weight:600; font-size:15px}
+.mem-b span{display:block; margin-top:3px; font-size:12.5px; color:var(--t2)}
+.mem-b.red b{color:#B4472F}
+html[data-mode="dark"] .mem-b.red b{color:#FF9C86}
+.mem-b:disabled{opacity:.5}
+.mem-msg{margin:10px 4px 0; font-size:13px; color:#B4472F}
+.mem-msg:empty{display:none}
+html[data-mode="dark"] .mem-msg{color:#FF9C86}
+.mem-close{display:block; width:100%; height:48px; margin-top:10px; border:0; background:none; color:var(--t2); font-size:14px; cursor:pointer}

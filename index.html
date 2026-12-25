@@ -40,7 +40,7 @@
     var r = document.documentElement; r.setAttribute('data-mode', m); r.setAttribute('data-season', se);
   })();
 </script>
-<link rel="stylesheet" href="styles/main.css?v=20261223fix">
+<link rel="stylesheet" href="styles/main.css?v=20261225mem">
 <style>
   /* 첫 페인트 보장용 최소 스타일 — 외부 CSS가 늦거나 막혀도 화면이 완전히 비지 않게 한다 */
   html,body{margin:0;height:100%;background:#F6F3FA;color:#2A2540}
@@ -357,6 +357,12 @@
           </div>
 
           <div class="quiet-list flush">
+            <button class="quiet-row card" onclick="openMemory()">
+              <span class="q-dot lav"></span>
+              <span class="q-label">내 기억</span>
+              <span class="q-sub">달이 기억하는 것</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
             <button class="quiet-row card" onclick="openReportList()">
               <span class="q-dot gold"></span>
               <span class="q-label">월간 사이클 리포트</span>
@@ -791,6 +797,16 @@
     </div>
   </div>
 
+  <!-- ───────── 내 기억 ───────── -->
+  <section class="mem-screen" id="memory-screen" aria-labelledby="mem-title" tabindex="-1" hidden>
+    <div class="mem-top">
+      <button type="button" class="mem-back" id="mem-back" onclick="memoryBack()" aria-label="뒤로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <h1 id="mem-title">내 기억</h1>
+    </div>
+    <div id="mem-body"></div>
+  </section>
+  <div class="sheet-backdrop" id="mem-sheet" onclick="if(event.target===this)_memCloseSheet()"></div>
+
   <!-- ───────── 지난 리포트 목록 ───────── -->
   <div class="report-backdrop" id="report-list-backdrop" onclick="closeReportListOutside(event)">
     <div class="report-sheet" id="report-list-sheet">
@@ -823,12 +839,13 @@
 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="js/config.js?v=20261205"></script>
-<script defer src="js/auth.js?v=20261223load"></script>
+<script defer src="js/auth.js?v=20261225mem"></script>
 <script defer src="js/records.js?v=20261223load"></script>
 <script defer src="js/questions.js?v=20261216ask"></script>
 <script defer src="js/theme.js?v=20261224fc"></script>
 <script defer src="js/ui.js?v=20261223fix"></script>
 <script defer src="js/chat.js?v=20261224fc"></script>
+<script defer src="js/memory.js?v=20261225mem"></script>
 <script defer src="js/report.js?v=20261223fix"></script>
 <script defer src="js/share.js?v=20261212share7"></script>
 <script defer src="js/push.js?v=20261209p1"></script>
